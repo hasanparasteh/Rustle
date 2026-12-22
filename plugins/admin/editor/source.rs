@@ -52,29 +52,17 @@ impl Selection {
         let mut selected = String::from_utf16_lossy(range);
         let before = String::from_utf16_lossy(&units[..start]);
         let after = String::from_utf16_lossy(&units[end..]);
-        let (mut left, mut right) = match action {
-            "bold" => ("**", "**".into()),
-            "italic" => ("*", "*".into()),
-            "strike" => ("~~", "~~".into()),
-            "underline" => ("<u>", "</u>".into()),
-            "highlight" => ("<mark>", "</mark>".into()),
-            "sup" => ("^", "^".into()),
-            "sub" => ("~", "~".into()),
-            "code" => ("`", "`".into()),
+        let (left, right) = match action {
             "link" | "unlink" => {
                 if before.ends_with('[')
                     && let Some((url, _)) = after.strip_prefix("](").and_then(|s| s.split_once(')'))
                 {
                     start -= 1;
                     end += 3 + url.encode_utf16().count();
+                } else if let Some(label) = link_label(&selected) {
+                    selected = label.to_owned();
                 } else if action == "unlink" {
-                    if let Some((label, _)) =
-                        selected.strip_prefix('[').and_then(|s| s.split_once("]("))
-                    {
-                        selected = label.to_owned();
-                    } else {
-                        return Ok(());
-                    }
+                    return Ok(());
                 }
                 if selected.is_empty() {
                     selected.push_str(href)
@@ -91,24 +79,29 @@ impl Selection {
                 selected = plain.text_content().unwrap_or_default();
                 ("", String::new())
             }
-            _ => return Ok(()),
+            _ => {
+                let Some((left, right)) = marks(action) else {
+                    return Ok(());
+                };
+                if before.ends_with(left) && after.starts_with(right) {
+                    start -= left.len();
+                    end += right.len();
+                    ("", String::new())
+                } else {
+                    (left, right.to_owned())
+                }
+            }
         };
-        if !left.is_empty()
-            && action != "link"
-            && before.ends_with(left)
-            && after.starts_with(&right)
-        {
-            start -= left.len();
-            end += right.len();
-            left = "";
-            right.clear();
-        }
         history::checkpoint();
         let replacement = format!("{left}{selected}{right}");
         let offset = (start + left.len()) as u32;
         let limit = offset + selected.encode_utf16().count() as u32;
+        self.replace(&replacement, start as u32, end as u32, offset, limit)
+    }
+
+    fn replace(&self, value: &str, start: u32, end: u32, offset: u32, limit: u32) -> Result {
         if let Some(input) = &self.input {
-            input.set_range_text_with_start_and_end(&replacement, start as u32, end as u32)?;
+            input.set_range_text_with_start_and_end(value, start, end)?;
             if input.has_attribute("data-column") {
                 table::edit(&self.block, "")?;
             } else {
@@ -117,9 +110,33 @@ impl Selection {
             input.focus()?;
             input.set_selection_range(offset, limit)
         } else {
-            editor.set_range_text_with_start_and_end(&replacement, start as u32, end as u32)?;
+            let editor = text(&self.block);
+            editor.set_range_text_with_start_and_end(value, start, end)?;
             editor.focus()?;
             editor.set_selection_range(offset, limit)
         }
     }
+}
+
+fn marks(action: &str) -> Option<(&'static str, &'static str)> {
+    Some(match action {
+        "bold" => ("**", "**"),
+        "italic" => ("*", "*"),
+        "strike" => ("~~", "~~"),
+        "underline" => ("<u>", "</u>"),
+        "highlight" => ("<mark>", "</mark>"),
+        "sup" => ("^", "^"),
+        "sub" => ("~", "~"),
+        "code" => ("`", "`"),
+        _ => return None,
+    })
+}
+
+fn link_label(value: &str) -> Option<&str> {
+    let (label, url) = value
+        .strip_prefix('[')?
+        .strip_suffix(')')?
+        .split_once("](")?;
+    // Unlink only a single complete selection. Never discard text following a link.
+    (!url.contains(')') && inline::safe_text_link(url)).then_some(label)
 }

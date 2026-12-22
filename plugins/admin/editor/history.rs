@@ -6,6 +6,7 @@ impl Block {
         Self {
             kind: kind(element).value(),
             text: text(element).value(),
+            group: list::group(element),
             align: field::<HtmlSelectElement>(element, "block_align").value(),
             anchor: input("block_anchor"),
             style: field::<HtmlSelectElement>(element, "block_style").value(),
@@ -19,6 +20,7 @@ impl Block {
     pub fn build(&self, template: &Element) -> Result<Element> {
         let row = blank(template, &self.kind)?;
         text(&row).set_value(&self.text);
+        list::set_group(&row, self.group)?;
         field::<HtmlSelectElement>(&row, "block_align").set_value(&self.align);
         field::<HtmlSelectElement>(&row, "block_style").set_value(&self.style);
         field::<HtmlInputElement>(&row, "block_locked").set_checked(self.locked);

@@ -206,7 +206,7 @@ impl Block {
                         @for (src,title) in self.url.split_whitespace().zip(titles) {
                             @if safe_link(src) {
                                 li {
-                                    span { (title) }
+                                    span { (inline(title)) }
                                     audio controls preload="none" src=(src) {}
                                 }
                             }
@@ -338,9 +338,10 @@ pub async fn render(
         posts: widgets::list(db, &blocks, "latest-posts", "posts").await?,
         pages: widgets::list(db, &blocks, "page-list", "pages").await?,
     };
-    Ok(html! {
-        div.rustle-blocks {
-            @for (i, block) in blocks.iter().enumerate() {
+    let mut offset = 0;
+    let sections = blocks.chunk_by(|a,b| a.group == b.group).map(|items| {
+        let content = html! {
+            @for (i, block) in items.iter().enumerate() {
                 @if block.kind == "toc" {
                     nav.toc { ol {
                         @for (id, heading) in blocks.iter().enumerate().filter(|(_, b)| b.heading()) {
@@ -350,11 +351,17 @@ pub async fn render(
                 } @else if let Some(widget) = widgets.render(block) {
                     (widget)
                 } @else {
-                    (block.render(i))
+                    (block.render(offset + i))
                 }
             }
+        };
+        offset += items.len();
+        match items[0].group {
+            Some(group) => html! {div class=(group.layout.name()) {(content)}},
+            None => content,
         }
-    })
+    });
+    Ok(html! { div.rustle-blocks { @for section in sections { (section) } } })
 }
 
 #[test]

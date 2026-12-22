@@ -25,6 +25,7 @@ pub(super) fn parse(values: Vec<(String, String)>) -> Api<(Fields, Vec<Block>)> 
             let block = blocks.last_mut().ok_or(BAD)?;
             match key {
                 "text" => block.text = value,
+                "group" => block.group = serde_json::from_str(&value).map_err(|_| BAD)?,
                 "url" => block.url = value,
                 "alt" => block.alt = value,
                 "label" => block.label = value,
@@ -107,7 +108,7 @@ fn block_controls(block: &Block) -> Markup {
         ("remove", "×", "Remove"),
     ];
     html! {
-        div.unit data-kind=(block.kind) data-align=(block.align)
+        div.unit data-kind=(block.kind) data-align=(block.align) data-layout=[block.group.map(|group|group.layout.name())]
             data-default=(t("Type / to choose a block")) data-field=(t("Field name"))
             data-limit=(t("Number of entries (1–50)")) data-items=(t("One per line"))
             data-pair=(t("Title | Content")) data-dynamic=(t("Shown in preview")) {
@@ -122,6 +123,7 @@ fn block_controls(block: &Block) -> Markup {
                         }
                     }
                 }
+                input type="hidden" name="block_group" value=(json!(block.group));
                 select name="block_align" aria-label=(t("Alignment")) {
                     @for (id,name) in [("","Auto"),("left","Left"),("center","Center"),("right","Right"),("wide","Wide"),("full","Full width")]{
                         option value=(id) selected[id==block.align] { (t(name)) }
@@ -240,6 +242,18 @@ fn editor(
                                     button type="button" data-batch=(id) aria-label=(t(label)) title=(t(label)){(icon)}
                                 }
                             }
+                            label { (t("Layout"))
+                                select #group-layout {
+                                    @for (id,name) in [("group","Group"),("columns","Columns"),("grid","Grid"),("row","Row"),("stack","Stack")] {
+                                        option value=(id) {(t(name))}
+                                    }
+                                }
+                            }
+                            div.tools {
+                                button type="button" data-batch="group" {(t("Group"))}
+                                button type="button" data-batch="ungroup" {(t("Ungroup"))}
+                            }
+                            small #group-notice role="status" data-error=(t("Select at least two adjacent unlocked blocks.")){}
                             div #outline-items data-select=(t("Select block")){}
                         }
                         div.paper {
@@ -344,6 +358,7 @@ fn editor(
                             ("Move up","Ctrl/⌘ ⇧ ↑"), ("Move down","Ctrl/⌘ ⇧ ↓"),
                             ("Copy styles","Ctrl/⌘ Alt C"), ("Paste styles","Ctrl/⌘ Alt V"),
                             ("List view","Ctrl/⌘ ⇧ O"), ("Block tools","Alt F10"),
+                            ("Group","Ctrl/⌘ G"), ("Ungroup","Ctrl/⌘ ⇧ G"),
                             ("Markdown mode","Ctrl/⌘ ⇧ Alt M"), ("Fullscreen","Ctrl/⌘ ⇧ Alt F"),
                             ("Undo","Ctrl/⌘ Z"), ("Redo","Ctrl/⌘ ⇧ Z"), ("Save","Ctrl/⌘ S"), ("Shortcuts","⇧ Alt H")
                         ] {

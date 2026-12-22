@@ -1436,6 +1436,31 @@
           },
           "locked": {
             "type": "boolean"
+          },
+          "group": {
+            "type": "object",
+            "description": "Adjacent blocks with the same group share a layout. Omit for standalone blocks.",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              "layout": {
+                "type": "string",
+                "enum": [
+                  "group",
+                  "row",
+                  "stack",
+                  "columns",
+                  "grid"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "layout"
+            ]
           }
         },
         "required": [

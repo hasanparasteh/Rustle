@@ -35,12 +35,20 @@ pub fn load() -> Result {
 
 pub fn insert(name: &str) -> Result {
     let mut catalog = catalog()?;
-    let Some(rows) = catalog.remove(name) else {
+    let Some(mut rows) = catalog.remove(name) else {
         return Ok(());
     };
     let mut cursor = active();
     if rows.len() + units().len() > 500 {
         return Ok(());
+    }
+    // A pasted layout next to its original must remain independently editable.
+    let mut ids = list::free_ids(&units());
+    let mut remapped = BTreeMap::new();
+    for group in rows.iter_mut().filter_map(|row| row.group.as_mut()) {
+        group.id = *remapped
+            .entry(group.id)
+            .or_insert_with(|| ids.next().unwrap());
     }
     dialog("inserter").close();
     history::checkpoint();

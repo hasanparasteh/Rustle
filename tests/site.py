@@ -99,8 +99,14 @@ with TemporaryDirectory() as folder:
         assert "/posts/entry" in get("/posts-sitemap.xml")
         gallery = {"type":"gallery", "text":"Photos", "url":"/first.jpg /second.jpg /first.jpg"}
         put("/pages/gallery", dict(content,body="Photos",fields={"blocks":[gallery]}))
+        group = {"id": 1, "layout": "grid"}
+        blocks = [{"type":"toc"}, {"type":"h2", "text":"Gallery", "group":group}, dict(gallery,group=group)]
+        put("/pages/layout",dict(content,body="\n\nGallery\n\nPhotos",fields={"blocks":blocks}))
+        layout = get("/pages/layout")
+        assert 'class="grid"' in layout and 'id="heading-2"' in layout
+        assert 'href="#heading-2"' in layout and '<figcaption>Photos</figcaption>' in layout
         images = get("/pages-sitemap.xml")
-        assert images.count("site.test/first.jpg") == images.count("site.test/second.jpg") == 1
+        assert images.count("site.test/first.jpg") == images.count("site.test/second.jpg") == 2
         ET.fromstring(images)
         assert "A story" in get("/old/start")
         get("/removed", 410)

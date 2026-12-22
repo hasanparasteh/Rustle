@@ -410,6 +410,8 @@
     "Paste styles": "جای‌گذاری سبک",
     "Insert before": "افزودن قبل",
     "Insert after": "افزودن بعد",
-    "Heading": "تیتر"
+    "Heading": "تیتر",
+    "Ungroup": "خروج از گروه",
+    "Select at least two adjacent unlocked blocks.": "حداقل دو بلوکِ کنار هم و بدون قفل انتخاب کن."
   }
 }

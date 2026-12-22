@@ -69,6 +69,12 @@ fn active() -> Element {
         .filter(|node| node.is_connected())
         .unwrap_or_else(|| by_id("blocks").last_element_child().unwrap())
 }
+fn narrow() -> bool {
+    document()
+        .document_element()
+        .is_some_and(|root| root.client_width() <= 800)
+}
+
 fn focus(block: &Element) -> Result {
     ACTIVE.set(Some(block.clone()));
     if let Some(input) =
@@ -136,6 +142,7 @@ fn sync(block: &Element) -> Result {
 fn blank(block: &Element, ty: &str) -> Result<Element> {
     let new: Element = block.clone_node_with_deep(true)?.unchecked_into();
     new.remove_attribute("data-selected")?;
+    list::set_group(&new, None)?;
     kind(&new).set_value(ty);
     text(&new).set_value("");
     for name in ["block_label", "block_url", "block_alt", "block_anchor"] {
@@ -246,7 +253,15 @@ fn action(name: &str, block: Element) -> Result {
         }
         "settings" => {
             let pane: HtmlElement = by_id("inspector").unchecked_into();
-            pane.set_hidden(!pane.hidden());
+            if narrow() {
+                by_id("blocks-list")
+                    .unchecked_into::<HtmlElement>()
+                    .set_hidden(true);
+                pane.set_hidden(false);
+                pane.scroll_into_view();
+            } else {
+                pane.set_hidden(!pane.hidden());
+            }
             return Ok(());
         }
         "source" => {
@@ -350,7 +365,13 @@ fn click(target: &Element) -> Result {
         if let Ok(i) = index.parse::<usize>()
             && let Some(block) = units().get(i)
         {
+            if narrow() {
+                by_id("blocks-list")
+                    .unchecked_into::<HtmlElement>()
+                    .set_hidden(true);
+            }
             focus(block)?;
+            block.scroll_into_view();
         }
     } else if let Some(item) = target.closest("[data-file]")? {
         media::select(&item)?;

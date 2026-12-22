@@ -32,6 +32,14 @@ async function checkBlockTools(p) {
   await p.click("#undo");
   assert.equal(await p.locator(".sheet input").count(), 6);
 
+  await p.click("#outline");
+  await p.check('[data-select-index="0"]');
+  await p.check('[data-select-index="1"]');
+  await p.selectOption("#group-layout", "columns");
+  await keys("Control+g");
+  assert.equal(await p.locator(".unit[data-layout=columns]").count(), 2);
+  await p.click("#outline");
+
   if (!process.env.RUSTLE_S3_ENDPOINT) return;
   await p.click("#add");
   await p.click("[data-insert=gallery]");
@@ -196,6 +204,7 @@ export async function testAdmin(browser, api, site, token, root) {
   assert.equal(saved.fields.reading_minutes,1);
   assert.equal(saved.fields.blocks[1].type,"h2");
   const published = await (await fetch(site + "/posts/writing")).text();
+  assert.match(published, /<div class="columns">/);
   assert.match(published,/<strong>سلام 🙂 world<\/strong>/);
   assert.match(published,/<em>Heading<\/em>/);
   assert.match(published,/<th><strong>شهر 🙂<\/strong><\/th>/);

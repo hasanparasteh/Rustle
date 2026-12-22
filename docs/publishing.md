@@ -38,6 +38,7 @@ it. The regular HTML form remains usable for simple edits.
 | Duplicate | Shift + Ctrl/⌘ + D |
 | Move a block | Shift + Ctrl/⌘ + Up or Down |
 | List view and multiple selection | Shift + Ctrl/⌘ + O |
+| Group or ungroup | Ctrl/⌘ + G or Shift + Ctrl/⌘ + G |
 | Insert before or after | Ctrl/⌘ + Alt + T or Y |
 | Paragraph or heading | Ctrl/⌘ + Alt + 0 to 6 |
 | Copy or paste styles | Ctrl/⌘ + Alt + C or V |
@@ -53,6 +54,12 @@ a heading, quote, list or checklist. The block picker accepts arrow keys and Ent
 Use the block menu for styles, custom anchors and position locking. The list
 view moves, duplicates and removes selected blocks together. Editor preferences
 include a floating toolbar, spotlight, distraction-free and fullscreen modes.
+Select adjacent unlocked blocks in list view and use **Layout → Group** for
+columns, a row, a stack or a grid. Choose any member to ungroup. Layouts are
+one level deep. The API keeps the blocks in order and marks adjacent members
+with a shared group ID and layout. The visual editor keeps them in reading order.
+Open **Preview** to check the layout at the site's width.
+
 The inserter groups 65 block types by purpose. Tables use one row per line and `|`
 between cells in Markdown mode. In visual mode type directly into each cell.
 Enter adds a row. Select a cell to insert or remove its row or column.

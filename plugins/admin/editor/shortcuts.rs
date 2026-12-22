@@ -43,6 +43,10 @@ pub fn keydown(key: &KeyboardEvent, target: &Element) -> Result {
             _ => action(global, active()),
         };
     }
+    if command && code == "KeyG" && by_id("blocks").query_selector("[data-selected]")?.is_some() {
+        key.prevent_default();
+        return list::apply(if shift { "ungroup" } else { "group" });
+    }
     if target.closest("#blocks-list")?.is_some() && matches!(name.as_str(), "Backspace" | "Delete")
     {
         key.prevent_default();
