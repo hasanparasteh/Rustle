@@ -1,6 +1,8 @@
 use super::*;
 use crate::content::{self, Block, TYPES};
 use crate::domain::{Entry, validate_kind};
+#[path = "patterns.rs"]
+mod patterns;
 #[path = "revisions.rs"]
 mod revisions;
 
@@ -71,7 +73,12 @@ pub(super) async fn edit(db: &Cms, v: &View, user: &User) -> Api<Response> {
     } else {
         html! {}
     };
-    Ok(editor(&entry, user, versions, metadata))
+    let patterns = if user.role.allows(Permission::Write) {
+        patterns::controls(db, user).await?
+    } else {
+        html! {}
+    };
+    Ok(editor(&entry, user, versions, metadata, patterns))
 }
 
 fn block_controls(block: &Block) -> Markup {
@@ -130,6 +137,15 @@ fn block_controls(block: &Block) -> Markup {
             input.alternative name="block_alt" value=(block.alt) placeholder=(t("Alternative text")) aria-label=(t("Alternative text"));
             button.pick-media type="button" data-do="library"{"+ " (t("Media"))}
             div.media-preview {}
+            div.table-editor hidden {
+                div.sheet { table {} }
+                div.tools {
+                    @for (id, label) in [("row","Add row"),("column","Add column"),
+                                          ("delete-row","Delete row"),("delete-column","Delete column")] {
+                        button type="button" data-table=(id) { (t(label)) }
+                    }
+                }
+            }
             div.rich hidden contenteditable="true" role="textbox" aria-multiline="true"
                 aria-label=(t("Content")) data-placeholder=(t("Type / to choose a block")) dir="auto" {}
             textarea name="block_text" rows="1" dir="auto" aria-label=(t("Content"))
@@ -138,7 +154,13 @@ fn block_controls(block: &Block) -> Markup {
     }
 }
 
-fn editor(entry: &Entry, user: &User, versions: Markup, metadata: Markup) -> Response {
+fn editor(
+    entry: &Entry,
+    user: &User,
+    versions: Markup,
+    metadata: Markup,
+    patterns: Markup,
+) -> Response {
     let content = &entry.content;
     let can_write = user.role.allows(Permission::Write);
     let blocks = content::blocks(content).unwrap_or_else(|| {
@@ -293,6 +315,7 @@ fn editor(entry: &Entry, user: &User, versions: Markup, metadata: Markup) -> Res
                         }
                         input type="search" id="find-block" placeholder=(t("Search")) aria-label=(t("Search"));
                         div #patterns {
+                            (patterns)
                             h3{(t("Patterns"))}
                             @for (id,label) in [("feature","Feature story"),("faq","Questions and answers"),("intro","Introduction"),("cta","Call to action")]{
                                 button type="button" data-pattern=(id){(t(label))}
@@ -346,6 +369,12 @@ pub(super) async fn apply(
 ) -> Api<Response> {
     let get = |key: &str| fields.get(key).map(String::as_str).unwrap_or_default();
     let (kind, slug, action) = (get("kind"), get("slug"), get("action"));
+    if matches!(action, "save-pattern" | "remove-pattern") {
+        if !user.role.allows(Permission::Write) {
+            return Err(DENIED);
+        }
+        return patterns::change(db, user, &fields).await;
+    }
     validate_kind(kind).map_err(|_| BAD)?;
     let back = Redirect::to(&format!("/admin?view={kind}")).into_response();
     if action == "preview" && !user.role.allows(Permission::Write) {

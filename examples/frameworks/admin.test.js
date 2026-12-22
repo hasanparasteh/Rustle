@@ -67,6 +67,15 @@ export async function testAdmin(browser, api, site, token, root) {
   await p.fill("#title","Writing");
   await p.fill("[name=slug]","writing");
   const text = p.locator(".rich");
+  // Turn off bold at the caret without removing it from earlier words.
+  await text.first().click();
+  await p.keyboard.press("Control+b");
+  await p.keyboard.type("bold");
+  await p.keyboard.press("Control+b");
+  await p.keyboard.type(" plain");
+  assert.equal(await p.inputValue("[name=block_text]"),"**bold** plain");
+  await text.first().selectText();
+  await p.click("[data-do=clear]");
   await text.first().fill("سلام 🙂 world");
   await text.first().selectText();
   await p.keyboard.press("Control+b");

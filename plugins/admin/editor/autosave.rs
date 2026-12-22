@@ -25,17 +25,28 @@ async fn send() -> Result {
     let form = FormData::new_with_form(&editor)?;
     let fields = UrlSearchParams::new_with_str_sequence_sequence(&form)?;
     fields.set("action", "autosave");
-    let init = RequestInit::new();
-    init.set_method("POST");
-    init.set_body_opt_url_search_params(Some(&fields));
-    let promise = web_sys::window()
-        .unwrap()
-        .fetch_with_str_and_init("/admin", &init);
-    let response: Response = JsFuture::from(promise).await?.dyn_into()?;
-    if response.status() != 204 {
+    if post(&fields).await?.status() != 204 {
         return Err("Autosave failed".into());
     }
     Ok(())
+}
+
+pub fn fields(action: &str) -> Result<UrlSearchParams> {
+    let params = UrlSearchParams::new()?;
+    let csrf: HtmlInputElement = field(&by_id("editor"), "csrf");
+    params.set("csrf", &csrf.value());
+    params.set("action", action);
+    Ok(params)
+}
+
+pub async fn post(fields: &UrlSearchParams) -> Result<Response> {
+    let init = RequestInit::new();
+    init.set_method("POST");
+    init.set_body_opt_url_search_params(Some(fields));
+    let promise = web_sys::window()
+        .unwrap()
+        .fetch_with_str_and_init("/admin", &init);
+    JsFuture::from(promise).await?.dyn_into()
 }
 
 pub fn start() -> Result {

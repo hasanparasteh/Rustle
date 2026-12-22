@@ -360,6 +360,16 @@
     "Send URL to IndexNow": "ارسال نشانی به IndexNow",
     "Mobile preview": "پیش‌نمایش موبایل",
     "Desktop preview": "پیش‌نمایش دسکتاپ",
-    "Search preview": "پیش‌نمایش جستجو"
+    "Search preview": "پیش‌نمایش جستجو",
+    "Add row": "افزودن سطر",
+    "Add column": "افزودن ستون",
+    "Delete row": "حذف سطر",
+    "Delete column": "حذف ستون",
+    "My patterns": "الگوهای من",
+    "Pattern name": "نام الگو",
+    "Save pattern": "ذخیرهٔ الگو",
+    "Delete pattern": "حذف الگو",
+    "Save the current block or the blocks selected in list view.": "بلوک فعلی یا بلوک‌هایی را که در فهرست انتخاب کردی ذخیره کن.",
+    "Choose a unique name and up to 30 blocks.": "یک نام تازه و حداکثر ۳۰ بلوک انتخاب کن."
   }
 }

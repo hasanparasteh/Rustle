@@ -4,7 +4,7 @@ use super::*;
 use crate::http::database_error;
 use sha2::{Digest, Sha256};
 
-fn key(kind: &str, slug: &str, author: Option<&User>) -> String {
+pub(super) fn key(kind: &str, slug: &str, author: Option<&User>) -> String {
     let mut digest = Sha256::new();
     digest.update(format!("{kind}/{slug}"));
     if let Some(user) = author {

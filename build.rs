@@ -10,6 +10,7 @@ fn build_editor() {
     const SOURCE: &str = "plugins/admin/editor";
     println!("cargo:rerun-if-changed={SOURCE}");
     println!("cargo:rerun-if-changed=src/inline.rs");
+    println!("cargo:rerun-if-changed=src/content/block.rs");
     println!("cargo:rerun-if-changed=src/seo/templates.rs");
     println!("cargo:rerun-if-changed=plugins/admin/checks.rs");
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());

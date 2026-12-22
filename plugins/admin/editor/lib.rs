@@ -1,16 +1,21 @@
 //! Progressive enhancement for the server-rendered editor. The form remains
 //! the source of truth, including submission and permission checks.
 mod autosave;
+#[path = "../../../src/content/block.rs"]
+mod block;
+use block::Block;
 #[path = "../checks.rs"]
 mod checks;
 mod history;
 mod insights;
 mod list;
+mod patterns;
 use list::outline;
 #[path = "../../../src/inline.rs"]
 mod inline;
 mod media;
 mod rich;
+mod table;
 
 use std::cell::RefCell;
 use wasm_bindgen::prelude::*;
@@ -63,7 +68,9 @@ fn active() -> Element {
 }
 fn focus(block: &Element) -> Result {
     ACTIVE.set(Some(block.clone()));
-    if rich::enabled(block) {
+    if let Some(input) = block.query_selector(".table-editor:not([hidden]) input")? {
+        input.unchecked_into::<HtmlInputElement>().focus()
+    } else if rich::enabled(block) {
         rich::surface(block).focus()
     } else {
         text(block).focus()
@@ -91,6 +98,7 @@ fn sync(block: &Element) -> Result {
     )?;
     block.set_attribute("data-locked", if locked(block) { "true" } else { "false" })?;
     rich::show(block);
+    table::show(block)?;
     media::preview(block)?;
     Ok(())
 }
@@ -227,7 +235,8 @@ fn action(name: &str, block: Element) -> Result {
             let source = by_id("editor").toggle_attribute("data-source")?;
             by_id("source").set_attribute("aria-pressed", if source { "true" } else { "false" })?;
             for block in units() {
-                rich::show(&block)
+                rich::show(&block);
+                table::show(&block)?;
             }
             return focus(&block);
         }
@@ -284,7 +293,13 @@ fn action(name: &str, block: Element) -> Result {
 }
 
 fn click(target: &Element) -> Result {
-    if let Some(path) = target.get_attribute("data-related") {
+    if target.id() == "save-pattern" || target.has_attribute("data-remove-pattern") {
+        patterns::change(target)?;
+    } else if let Some(name) = target.get_attribute("data-apply-pattern") {
+        patterns::insert(&name)?;
+    } else if let Some(operation) = target.get_attribute("data-table") {
+        table::edit(&active(), &operation)?;
+    } else if let Some(path) = target.get_attribute("data-related") {
         let block = active();
         let label = target.text_content().unwrap_or_default();
         let value = format!("[{label}]({path})");
@@ -337,6 +352,14 @@ fn keydown(key: &KeyboardEvent, target: &Element) -> Result {
         if let Some(save) = by_id("editor").query_selector("[value=save]")? {
             save.unchecked_into::<HtmlElement>().click();
         }
+    }
+    if target.has_attribute("data-column") && name == "Enter" {
+        key.prevent_default();
+        return table::edit(&active(), "row");
+    }
+    if target.id() == "pattern-name" && name == "Enter" {
+        key.prevent_default();
+        return patterns::change(&by_id("save-pattern"));
     }
     if target.id() == "href" && name == "Enter" {
         key.prevent_default();
@@ -433,6 +456,9 @@ fn dispatch(event: Event) -> Result {
         }
         "focusin" => {
             if let Some(block) = unit {
+                if target.has_attribute("data-row") && target.is_instance_of::<HtmlInputElement>() {
+                    table::select(&block, &target)?;
+                }
                 ACTIVE.set(Some(block))
             }
         }
@@ -459,6 +485,8 @@ fn dispatch(event: Event) -> Result {
                 }
             }
         }
+        "input" if target.has_attribute("data-column") => table::edit(&active(), "")?,
+        "change" if target.has_attribute("data-column") => {}
         "input" if target.closest(".rich")?.is_some() => {
             if let Some(block) = unit {
                 rich::update(&block);
@@ -559,6 +587,7 @@ pub fn mount() -> Result {
         editor.add_event_listener_with_callback(name, listener.as_ref().unchecked_ref())?;
     }
     listener.forget();
+    patterns::load()?;
     autosave::start()?;
     insights::start()?;
     editor.set_attribute("data-ready", "true")

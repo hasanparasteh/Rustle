@@ -1,19 +1,7 @@
 use super::*;
 
-struct Row {
-    kind: String,
-    text: String,
-    align: String,
-    label: String,
-    url: String,
-    alt: String,
-    anchor: String,
-    style: String,
-    locked: bool,
-}
-
-impl Row {
-    fn read(element: &Element) -> Self {
+impl Block {
+    pub fn read(element: &Element) -> Self {
         let input = |name: &str| field::<HtmlInputElement>(element, name).value();
         Self {
             kind: kind(element).value(),
@@ -28,7 +16,7 @@ impl Row {
         }
     }
 
-    fn build(&self, template: &Element) -> Result<Element> {
+    pub fn build(&self, template: &Element) -> Result<Element> {
         let row = blank(template, &self.kind)?;
         text(&row).set_value(&self.text);
         field::<HtmlSelectElement>(&row, "block_align").set_value(&self.align);
@@ -48,10 +36,10 @@ impl Row {
 }
 
 pub fn copy(block: &Element) -> Result<Element> {
-    Row::read(block).build(block)
+    Block::read(block).build(block)
 }
 
-type Snapshot = Vec<Row>;
+type Snapshot = Vec<Block>;
 
 #[derive(Default)]
 struct History {
@@ -63,7 +51,7 @@ struct History {
 thread_local!(static HISTORY:RefCell<History>=RefCell::default());
 
 fn snapshot() -> Snapshot {
-    units().iter().map(Row::read).collect()
+    units().iter().map(Block::read).collect()
 }
 
 pub fn checkpoint() {

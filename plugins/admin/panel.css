@@ -290,6 +290,12 @@ dialog::backdrop{backdrop-filter:blur(4px)}
 .unit[data-style=boxed]{background:#1b1b22;padding:1em}
 .unit[data-style=outline]{border:1px solid var(--line);padding:1em}
 .unit[data-style=round] img{border-radius:1em}
+.sheet{overflow:auto;max-height:65vh}
+.sheet table{width:100%;border-collapse:collapse}
+.sheet :is(th,td){min-width:110px;border:1px solid var(--line);padding:0}
+.sheet th{background:var(--panel)}
+.unit .sheet input{background:none;border:0;margin:0;border-radius:0;font:inherit;padding:9px;min-width:80px}
+.table-editor .tools button{padding:7px;font-size:12px}
 #patterns{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 #patterns h3{width:100%;font-size:14px;margin:6px 0}
 #patterns button{font-size:12px;padding:7px}
@@ -297,3 +303,9 @@ dialog::backdrop{backdrop-filter:blur(4px)}
 #editor[data-focus] :is(#blocks-list,.unit .toolbar,.block-settings,#writing .tools,#append){display:none}
 #editor[data-floating] .unit .toolbar{position:absolute;top:auto;bottom:calc(100% + 1px);left:0;transform:none;width:max-content}
 #editor:fullscreen{background:#101012;overflow:auto}
+#my-patterns{width:100%;margin-block:0}
+#my-patterns p{margin-block:8px;font-size:13px}
+#pattern-name{flex:1;min-width:100px;margin:0}
+#saved-patterns>div{display:flex;gap:6px;margin-block:6px}
+#saved-patterns [data-apply-pattern]{flex:1;white-space:normal;overflow-wrap:anywhere;justify-content:flex-start}
+#pattern-status{color:var(--soft)}

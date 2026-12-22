@@ -44,7 +44,15 @@ Use the block menu for styles, custom anchors and position locking. The list
 view moves, duplicates and removes selected blocks together. Editor preferences
 include a floating toolbar, spotlight, distraction-free and fullscreen modes.
 The current catalog has 45 block types. Tables use one row per line and `|`
-between cells. Lists use one item per line. A checklist recognizes `[x]`.
+between cells in Markdown mode. In visual mode type directly into each cell.
+Enter adds a row. Select a cell to insert or remove its row or column.
+Large tables above 1,000 cells stay in source mode. Lists use one item per
+line. A checklist recognizes `[x]`.
+
+Open **+ → My patterns** to save the current block or a selection from list view.
+Patterns are private to the writer. Each insertion is independent. A library
+holds up to 20 patterns of 30 blocks each and 256 KiB in total.
+
 Use a supported YouTube or Vimeo URL for a player. Other embeds become links.
 
 Choose **Upload** or drop files into the editor. Images, video, audio and

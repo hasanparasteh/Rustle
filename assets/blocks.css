@@ -1,5 +1,7 @@
 .rustle-blocks :is(iframe,video,audio,img){max-width:100%}
 .rustle-blocks iframe{width:100%;aspect-ratio:16/9;border:0}
+.rustle-blocks table{display:block;max-width:100%;overflow:auto;border-collapse:collapse}
+.rustle-blocks :is(th,td){border:1px solid color-mix(in srgb,currentColor 22%,transparent);padding:.5em 1em;text-align:start}
 .rustle-blocks .align-full{width:100%}
 .rustle-blocks .row,.rustle-blocks .social,.rustle-blocks .buttons{display:flex;gap:1em;flex-wrap:wrap}
 .rustle-blocks :is(.gallery,.media-text,.columns){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:1rem}
