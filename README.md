@@ -8,7 +8,7 @@ Themes run separately, so the API needs no JavaScript runtime.
 ## Download
 
 Choose a [release](https://github.com/hasanparasteh/Rustle/releases) archive for your system.
-Linux and macOS builds cover x86_64 and aarch64 (ARM64). Windows builds cover x86_64.
+Linux supports x86_64 and aarch64. The universal macOS archive supports Intel and Apple Silicon. Windows builds cover x86_64.
 Compare the archive's SHA-256 digest with `SHA256SUMS` before extracting.
 
 Each archive contains two standalone executables with all four database drivers.

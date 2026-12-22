@@ -35,7 +35,7 @@ for each driver. The suite overwrites and deletes entries. Never use a shared da
 ## Releases
 
 Run **Actions → Release binaries → Run workflow** to test packaging without publishing.
-Each native runner builds both executables and runs the API suite against each one.
+Each runner builds both executables and runs the API suite against each one. The Mac runner also cross-compiles the Apple Silicon slices and checks both architectures with `lipo`.
 The archives remain available as workflow artifacts for seven days.
 
 Publishing a GitHub release or prerelease triggers the same builds for the release tag.

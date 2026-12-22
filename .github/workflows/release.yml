@@ -13,9 +13,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025]
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15-intel, windows-2025]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       CARGO_PROFILE_RELEASE_STRIP: debuginfo
     steps:
@@ -35,10 +35,25 @@ jobs:
 
           mkdir package
           cp LICENSE README.md package/
-          cargo build --release --locked --features postgres,mysql,mongo
-          cp "target/release/rustle$exe" "package/rustle$exe"
-          cargo build --release --locked --all-features
-          cp "target/release/rustle$exe" "package/rustle-admin$exe"
+          # One universal Mac archive avoids depending on scarce hosted ARM runners.
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            rustup target add aarch64-apple-darwin
+            name=rustle-universal-apple-darwin
+          fi
+          build() {
+            local out="package/$1$exe"
+            shift
+            cargo build --release --locked "$@"
+            if [[ "$RUNNER_OS" == macOS ]]; then
+              cargo build --release --locked --target aarch64-apple-darwin "$@"
+              lipo -create target/release/rustle target/aarch64-apple-darwin/release/rustle -output "$out"
+              lipo -verify_arch x86_64 arm64 "$out"
+            else
+              cp "target/release/rustle$exe" "$out"
+            fi
+          }
+          build rustle --features postgres,mysql,mongo
+          build rustle-admin --all-features
 
           for binary in package/rustle*; do
             RUSTLE_BIN="$binary" "$python" tests/api.py
