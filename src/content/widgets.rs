@@ -7,6 +7,7 @@ use crate::{
 use serde_json::Value;
 
 pub(super) struct Widgets<'a> {
+    pub blocks: &'a [Block],
     pub content: &'a Content,
     pub site: &'a Value,
     pub updated: i64,
@@ -36,6 +37,11 @@ impl Widgets<'_> {
         let name = seo::site_name(self.site);
         let title = block.text.trim();
         Some(match block.kind.as_str() {
+            "toc" => html! { nav.toc { ol {
+                @for (id, heading) in self.blocks.iter().enumerate().filter(|(_, b)| b.heading()) {
+                    li { a href=(format!("#{}", heading.id(id).unwrap_or_default())) { (heading.text) } }
+                }
+            }}},
             "latest-posts" | "page-list" => {
                 let (kind, items) = if block.kind == "page-list" {
                     ("pages", &self.pages)

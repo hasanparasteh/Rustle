@@ -319,10 +319,10 @@ dialog::backdrop{backdrop-filter:blur(4px)}
 .unit .block-settings label{margin:0}
 .unit[data-locked=true] .toolbar :is([data-do=up],[data-do=down],[data-do=remove],[draggable]){opacity:.3;pointer-events:none}
 .unit:is([data-kind=h1],[data-kind=h2],[data-kind=h3],[data-kind=h4],[data-kind=h5],[data-kind=h6]) .rich{font-weight:620;letter-spacing:-.03em}
-.unit[data-style=large] :is(.rich,textarea){font-size:1.4em}
-.unit[data-style=small] :is(.rich,textarea){font-size:.82em}
-.unit[data-style=accent] :is(.rich,textarea){color:var(--violet)}
-.unit[data-style=muted] :is(.rich,textarea){color:var(--soft)}
+.unit[data-style=large] .block-body:not([data-design*="size-"]){font-size:1.4em}
+.unit[data-style=small] .block-body:not([data-design*="size-"]){font-size:.82em}
+.unit[data-style=accent] .block-body:not([data-design*="tone-"]){color:var(--violet)}
+.unit[data-style=muted] .block-body:not([data-design*="tone-"]){color:var(--soft)}
 .unit[data-style=boxed]{background:#1b1b22;padding:1em}
 .unit[data-style=outline]{border:1px solid var(--line);padding:1em}
 .unit[data-style=round] img{border-radius:1em}
@@ -345,3 +345,15 @@ dialog::backdrop{backdrop-filter:blur(4px)}
 #saved-patterns>div{display:flex;gap:6px;margin-block:6px}
 #saved-patterns [data-apply-pattern]{flex:1;white-space:normal;overflow-wrap:anywhere;justify-content:flex-start}
 #pattern-status{color:var(--soft)}
+#design{width:min(600px,94%)}
+#design[open]{display:flex;flex-direction:column}
+#design .options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;min-height:84px;overflow:auto;padding:3px;margin:12px -3px 18px}
+#design label{margin:0}
+#design .sample-region{flex-shrink:0;font-size:18px;line-height:1.75;overflow-wrap:anywhere;max-height:22svh;overflow:auto}
+@media(max-width:540px){#design .options{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#design select{padding-inline:6px}}
+@media(max-height:400px){#design .sample-region{display:none}}
+#design .bar{margin-block:0}
+#design h2{margin-bottom:0}
+#design .bar:first-child{margin-bottom:20px}
+.unit .block-body[data-design*="weight-"] .rich{font-weight:inherit}
+.unit .block-body[data-design*="tracking-"] .rich{letter-spacing:inherit}

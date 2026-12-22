@@ -57,6 +57,7 @@ pub(super) fn parse(values: Vec<(String, String)>) -> Api<(Fields, Vec<Block>)> 
                 "align" => block.align = value,
                 "anchor" => block.anchor = value,
                 "style" => block.style = value,
+                "design" => block.design = content::design::selected(&value),
                 "locked" => block.locked = true,
                 _ => return Err(BAD),
             }
@@ -154,6 +155,36 @@ fn media_settings(block: &Block) -> Markup {
     }
 }
 
+fn design_dialog() -> Markup {
+    html! {
+        dialog #design aria-labelledby="design-heading" {
+            div.bar {
+                h2 #design-heading { (t("Block design")) }
+                button type="button" data-do="close" aria-label=(t("Close")) { "×" }
+            }
+            div.sample-region {
+                div #design-sample inert dir="auto" data-default=(t("Preview")) {}
+            }
+            div.options {
+                @for &(label, choices) in content::design::OPTIONS {
+                    label { (t(label))
+                        select {
+                            option value="" { (t("Default")) }
+                            @for &(id, name) in choices {
+                                option value=(id) { (t(name)) }
+                            }
+                        }
+                    }
+                }
+            }
+            div.bar {
+                button type="button" data-do="reset-design" { (t("Reset")) }
+                button.primary type="button" data-do="apply-design" { (t("Apply")) }
+            }
+        }
+    }
+}
+
 fn block_controls(block: &Block) -> Markup {
     let tools = [
         ("up", "↑", "Move up"),
@@ -189,6 +220,7 @@ fn block_controls(block: &Block) -> Markup {
                     }
                 }
                 input type="hidden" name="block_group" value=(json!(block.group));
+                input type="hidden" name="block_design" value=(block.design.join(" "));
                 select name="block_align" aria-label=(t("Alignment")) {
                     @for (id,name) in [("","Auto"),("left","Left"),("center","Center"),("right","Right"),("wide","Wide"),("full","Full width")]{
                         option value=(id) selected[id==block.align] { (t(name)) }
@@ -208,6 +240,7 @@ fn block_controls(block: &Block) -> Markup {
                             }
                         }
                     }
+                    button type="button" data-do="design" { (t("Block design")) }
                     label{(t("HTML anchor")) input name="block_anchor" value=(block.anchor) maxlength="128";}
                     label{input type="checkbox" name="block_locked" checked[block.locked];(t("Lock position"))}
                     button type="button" data-do="before"{(t("Insert before"))}
@@ -223,22 +256,24 @@ fn block_controls(block: &Block) -> Markup {
             button.pick-media type="button" data-do="pick" data-add=(t("Add media"))
                 data-replace=(t("Replace")) { (t("Add media")) }
             (media_settings(block))
-            div.media-preview data-earlier=(t("Move earlier")) data-later=(t("Move later"))
-                data-remove=(t("Remove from block")) data-replace=(t("Replace"))
-                data-caption=(t("Caption")) data-title=(t("Track title")) {}
-            div.table-editor hidden {
-                div.sheet { table {} }
-                div.tools {
-                    @for (id, label) in [("row","Add row"),("column","Add column"),
-                                          ("delete-row","Delete row"),("delete-column","Delete column")] {
-                        button type="button" data-table=(id) { (t(label)) }
+            div.block-body data-design=(block.design.join(" ")) {
+                div.media-preview data-earlier=(t("Move earlier")) data-later=(t("Move later"))
+                    data-remove=(t("Remove from block")) data-replace=(t("Replace"))
+                    data-caption=(t("Caption")) data-title=(t("Track title")) {}
+                div.table-editor hidden {
+                    div.sheet { table {} }
+                    div.tools {
+                        @for (id, label) in [("row","Add row"),("column","Add column"),
+                                              ("delete-row","Delete row"),("delete-column","Delete column")] {
+                            button type="button" data-table=(id) { (t(label)) }
+                        }
                     }
                 }
+                div.rich hidden contenteditable="true" role="textbox" aria-multiline="true"
+                    aria-label=(t("Content")) data-placeholder=(t("Type / to choose a block")) dir="auto" {}
+                textarea name="block_text" rows="1" dir="auto" aria-label=(t("Content"))
+                    placeholder=(t("Type / to choose a block")) { (block.text) }
             }
-            div.rich hidden contenteditable="true" role="textbox" aria-multiline="true"
-                aria-label=(t("Content")) data-placeholder=(t("Type / to choose a block")) dir="auto" {}
-            textarea name="block_text" rows="1" dir="auto" aria-label=(t("Content"))
-                placeholder=(t("Type / to choose a block")) { (block.text) }
         }
     }
 }
@@ -416,6 +451,7 @@ fn editor(
                         small #picker-status role="status" {}
                         div.media-grid #library-items {}
                     }
+                    @if can_write { (design_dialog()) }
                     dialog #shortcuts aria-labelledby="shortcuts-heading" {
                         div.bar {
                             h2 #shortcuts-heading { (t("Shortcuts")) }

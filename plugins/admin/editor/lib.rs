@@ -6,6 +6,7 @@ mod block;
 use block::Block;
 #[path = "../checks.rs"]
 mod checks;
+mod design;
 mod history;
 mod insights;
 mod list;
@@ -31,7 +32,6 @@ type Result<T = ()> = std::result::Result<T, JsValue>;
 thread_local! {
     static ACTIVE:RefCell<Option<Element>>=const{RefCell::new(None)};
     static DRAGGED:RefCell<Option<Element>>=const{RefCell::new(None)};
-    static STYLES:RefCell<Option<(String, String)>>=const{RefCell::new(None)};
 }
 
 fn document() -> Document {
@@ -97,6 +97,11 @@ fn appearance(block: &Element) -> Result {
         let control: HtmlSelectElement = field(block, &format!("block_{name}"));
         block.set_attribute(&format!("data-{name}"), &control.value())?;
     }
+    let design = field::<HtmlInputElement>(block, "block_design").value();
+    block
+        .query_selector(".block-body")?
+        .unwrap()
+        .set_attribute("data-design", &design)?;
     block.set_attribute("data-locked", if locked(block) { "true" } else { "false" })
 }
 
@@ -148,7 +153,13 @@ fn blank(block: &Element, ty: &str) -> Result<Element> {
     block::Media::default().set_fields(&new);
     kind(&new).set_value(ty);
     text(&new).set_value("");
-    for name in ["block_label", "block_url", "block_alt", "block_anchor"] {
+    for name in [
+        "block_label",
+        "block_url",
+        "block_alt",
+        "block_anchor",
+        "block_design",
+    ] {
         field::<HtmlInputElement>(&new, name).set_value("");
     }
     field::<HtmlSelectElement>(&new, "block_align").set_value("");
@@ -236,19 +247,14 @@ fn action(name: &str, block: Element) -> Result {
         "add" => return show_picker(),
         "suggest" => return insights::suggest(),
         "shortcuts" => return dialog("shortcuts").show_modal(),
-        "copy-style" | "paste-style" => {
-            let style: HtmlSelectElement = field(&block, "block_style");
-            let align: HtmlSelectElement = field(&block, "block_align");
-            if name == "copy-style" {
-                STYLES.set(Some((style.value(), align.value())));
-            } else if let Some((new_style, new_align)) = STYLES.with_borrow(Clone::clone) {
-                history::checkpoint();
-                style.set_value(&new_style);
-                align.set_value(&new_align);
-                sync(&block)?;
-            }
+        "design" => return design::open(&block),
+        "apply-design" => return design::apply(),
+        "reset-design" => return design::reset(),
+        "copy-style" => {
+            design::copy(&block);
             return focus(&block);
         }
+        "paste-style" => return design::paste(&block),
         "fullscreen" => {
             if document().fullscreen_element().is_some() {
                 document().exit_fullscreen();
@@ -284,6 +290,7 @@ fn action(name: &str, block: Element) -> Result {
             dialog("inserter").close();
             dialog("library").close();
             dialog("shortcuts").close();
+            dialog("design").close();
             return Ok(());
         }
         "library" | "pick" | "poster" | "featured" | "link" | "seo_socialImage" | "seo_xImage" => {
@@ -459,6 +466,7 @@ fn dispatch(event: Event) -> Result {
             )?;
         }
         "input" if target.id() == "find-media" => media::search(target.unchecked_into()),
+        "change" if target.closest("#design")?.is_some() => design::preview()?,
         "change" if target.has_attribute("data-select-index") => list::select(&target)?,
         "change" if target.has_attribute("data-mode") => {
             let mode = target.get_attribute("data-mode").unwrap_or_default();

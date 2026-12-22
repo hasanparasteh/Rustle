@@ -74,6 +74,8 @@ pub struct Block {
     pub align: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub style: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub design: Vec<String>,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub anchor: String,
     #[serde(skip_serializing_if = "std::ops::Not::not")]

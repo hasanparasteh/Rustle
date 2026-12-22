@@ -4,6 +4,7 @@ use crate::domain::Content;
 use crate::inline::safe_link;
 use maud::{Html, html};
 mod block;
+pub mod design;
 mod widgets;
 pub use block::Block;
 
@@ -160,7 +161,7 @@ impl Block {
         }
     }
 
-    fn render(&self, index: usize) -> Html {
+    fn render(&self, index: usize, widgets: &widgets::Widgets<'_>) -> Html {
         let media = &self.media;
         let dest = safe_link(&self.url).then_some(self.url.as_str());
         let value = inline(&self.text);
@@ -178,9 +179,12 @@ impl Block {
             }
             _ => "",
         };
+        let design = design::selected(&self.design.join(" ")).join(" ");
         html! {
-            div class=(format!("{class} {style}").trim()) id=[self.id(index)] dir="auto" {
+            div class=(format!("{class} {style}").trim()) id=[self.id(index)] dir="auto"
+                data-design=[(!design.is_empty()).then_some(design)] {
                 @match self.kind.as_str(){
+                    "paragraph"=>p{ (value) },
                     "h1"=>h1{ (value) },
                     "h2"=>h2{ (value) },
                     "h3"=>h3{ (value) },
@@ -306,7 +310,7 @@ impl Block {
                     },
                     "faq"|"details"=>details{summary{ (self.label) } p{ (value) }},
                     "howto"=>section{ h3{ (self.label) } p{ (value) }},
-                    _=>p{ (value) }
+                    _=>@if let Some(widget) = widgets.render(self) { (widget) } @else { p{ (value) } }
                 }
             }
         }
@@ -365,6 +369,7 @@ pub async fn render(
         &saved
     };
     let widgets = widgets::Widgets {
+        blocks: &blocks,
         content,
         updated,
         site,
@@ -372,20 +377,10 @@ pub async fn render(
         pages: widgets::list(db, &blocks, "page-list", "pages").await?,
     };
     let mut offset = 0;
-    let sections = blocks.chunk_by(|a,b| a.group == b.group).map(|items| {
+    let sections = blocks.chunk_by(|a, b| a.group == b.group).map(|items| {
         let content = html! {
             @for (i, block) in items.iter().enumerate() {
-                @if block.kind == "toc" {
-                    nav.toc { ol {
-                        @for (id, heading) in blocks.iter().enumerate().filter(|(_, b)| b.heading()) {
-                            li { a href=(format!("#{}", heading.id(id).unwrap_or_default())) { (heading.text) } }
-                        }
-                    }}
-                } @else if let Some(widget) = widgets.render(block) {
-                    (widget)
-                } @else {
-                    (block.render(offset + i))
-                }
+                (block.render(offset + i, &widgets))
             }
         };
         offset += items.len();
@@ -409,6 +404,17 @@ fn reference_lists_each_native_block() {
         spec["components"]["schemas"]["Block"]["properties"]["type"]["enum"],
         serde_json::json!(types)
     );
+    let presets = design::OPTIONS
+        .iter()
+        .flat_map(|(_, options)| options.iter().map(|(id, _)| id))
+        .collect::<Vec<_>>();
+    let design = &spec["components"]["schemas"]["Block"]["properties"]["design"];
+    assert_eq!(design["items"]["enum"], serde_json::json!(presets));
+    assert_eq!(design["maxItems"], design::OPTIONS.len());
+    let css = include_str!("../assets/blocks.css");
+    for id in presets {
+        assert!(css.contains(&format!("data-design~=\"{id}\"")), "{id}");
+    }
 }
 
 #[test]

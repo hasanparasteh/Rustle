@@ -51,8 +51,14 @@ it. The regular HTML form remains usable for simple edits.
 Start a paragraph with `##`, `>`, `-`, `1.` or `[]` and press Space to turn it into
 a heading, quote, list or checklist. The block picker accepts arrow keys and Enter.
 
-Use the block menu for styles, custom anchors and position locking. The list
-view moves, duplicates and removes selected blocks together. Editor preferences
+Open **⋯ → Block design** to preview and combine colors, typography, spacing,
+borders, rounded corners and shadows. **Apply** commits the choices in one undo
+step. **Reset** clears the sample and **Esc** dismisses changes. Copying styles
+includes these settings and alignment. The `design` array holds named presets,
+so themes can restyle them using the `data-design` attribute in the public HTML.
+
+Use the block menu for anchors and position locking. The list view moves,
+duplicates and removes selected blocks together. Editor preferences
 include a floating toolbar, spotlight, distraction-free and fullscreen modes.
 Select adjacent unlocked blocks in list view and use **Layout → Group** for
 columns, a row, a stack or a grid. Choose any member to ungroup. Layouts are

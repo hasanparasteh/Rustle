@@ -1512,6 +1512,67 @@
                 "description": "Start video playback without sound."
               }
             }
+          },
+          "design": {
+            "type": "array",
+            "description": "Optional display presets. Select at most one value per control, for example a font, text color and spacing.",
+            "uniqueItems": true,
+            "maxItems": 13,
+            "items": {
+              "type": "string",
+              "enum": [
+                "tone-accent",
+                "tone-soft",
+                "tone-ink",
+                "tone-white",
+                "tone-blue",
+                "tone-rust",
+                "bg-wash",
+                "bg-ink",
+                "bg-paper",
+                "bg-violet",
+                "font-sans",
+                "font-serif",
+                "font-mono",
+                "size-small",
+                "size-large",
+                "size-xl",
+                "weight-regular",
+                "weight-medium",
+                "weight-bold",
+                "line-tight",
+                "line-normal",
+                "line-loose",
+                "tracking-tight",
+                "tracking-wide",
+                "case-upper",
+                "case-lower",
+                "case-title",
+                "pad-none",
+                "pad-sm",
+                "pad-md",
+                "pad-lg",
+                "space-none",
+                "space-sm",
+                "space-md",
+                "space-lg",
+                "line-solid",
+                "line-dashed",
+                "line-double",
+                "radius-sm",
+                "radius-md",
+                "radius-lg",
+                "shadow-soft",
+                "shadow-hard"
+              ]
+            },
+            "example": [
+              "tone-ink",
+              "bg-paper",
+              "font-serif",
+              "pad-md",
+              "radius-sm"
+            ]
           }
         },
         "required": [

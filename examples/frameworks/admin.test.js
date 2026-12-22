@@ -6,6 +6,18 @@ import { randomBytes } from "node:crypto";
 async function checkBlockTools(p) {
   const keys = shortcut => p.keyboard.press(shortcut);
   const blocks = p.locator(".unit");
+  const first = blocks.first();
+  await first.locator(".rich").click();
+  await first.locator(".block-settings summary").click();
+  await first.locator("[data-do=design]").click();
+  await p.getByLabel("Font family").selectOption("font-serif");
+  await p.getByLabel("Corner radius").selectOption("radius-md");
+  await p.click("[data-do=apply-design]");
+  const design = first.locator("[name=block_design]");
+  assert.equal(await design.inputValue(), "font-serif radius-md");
+  await p.click("#undo");
+  assert.equal(await design.inputValue(), "");
+  await p.click("#redo");
   await blocks.last().locator(".rich:visible,textarea:visible").first().click();
   await keys("Control+Alt+y");
   await p.keyboard.type("## ");
@@ -223,6 +235,7 @@ export async function testAdmin(browser, api, site, token, root) {
   assert.equal(saved.fields.blocks[1].type,"h2");
   const published = await (await fetch(site + "/posts/writing")).text();
   assert.match(published, /<div class="columns">/);
+  assert.match(published, /data-design="font-serif radius-md"/);
   assert.match(published,/<strong>سلام 🙂 world<\/strong>/);
   assert.match(published,/<em>Heading<\/em>/);
   assert.match(published,/<th><strong>شهر 🙂<\/strong><\/th>/);

@@ -17,10 +17,10 @@
 .rustle-blocks .align-right{text-align:right}
 .rustle-blocks .align-left{text-align:left}
 .rustle-blocks .align-wide{margin-inline:clamp(-100px,calc(400px - 45vw),0px)}
-.rustle-blocks .accent{color:var(--link,#8688d4)}
-.rustle-blocks .muted{opacity:.75}
-.rustle-blocks .large{font-size:1.4em}
-.rustle-blocks .small{font-size:.82em}
+.rustle-blocks .accent:not([data-design*="tone-"]){color:var(--link,#8688d4)}
+.rustle-blocks .muted:not([data-design*="tone-"]){opacity:.75}
+.rustle-blocks .large:not([data-design*="size-"]){font-size:1.4em}
+.rustle-blocks .small:not([data-design*="size-"]){font-size:.82em}
 .rustle-blocks .boxed{padding:1em;background:color-mix(in srgb,currentColor 8%,transparent)}
 .rustle-blocks .outline{padding:1em;border:1px solid currentColor}
 .rustle-blocks .round,.rustle-blocks .round img{border-radius:1em}
@@ -54,3 +54,55 @@
 :is(.rustle-blocks,.media-preview) [data-position=right]{object-position:right}
 :is(.rustle-blocks,.media-preview) [data-position=top]{object-position:top}
 :is(.rustle-blocks,.media-preview) [data-position=bottom]{object-position:bottom}
+
+/* Block design presets are shared with the editor and its sample. */
+[data-design~="bg-wash"]{background:color-mix(in srgb,currentColor 8%,transparent)}
+[data-design~="bg-ink"]{background:#161720;color:#f5f5ff}
+[data-design~="bg-paper"]{background:#f8f6ef;color:#20202a}
+[data-design~="bg-violet"]{background:#b4bdff;color:#151631}
+[data-design~="tone-accent"]{color:var(--link,var(--violet,#686acc))}
+[data-design~="tone-soft"]{color:color-mix(in srgb,currentColor 72%,transparent)}
+[data-design~="tone-ink"]{color:#171820}
+[data-design~="tone-white"]{color:#fff}
+[data-design~="tone-blue"]{color:#6b9bff}
+[data-design~="tone-rust"]{color:#e58764}
+[data-design~="font-sans"]{font-family:system-ui,sans-serif}
+[data-design~="font-serif"]{font-family:Georgia,serif}
+[data-design~="font-mono"]{font-family:ui-monospace,monospace}
+[data-design~="size-small"]{font-size:.875em}
+[data-design~="size-large"]{font-size:1.25em}
+[data-design~="size-xl"]{font-size:1.75em}
+[data-design~="weight-regular"]{font-weight:400}
+[data-design~="weight-medium"]{font-weight:550}
+[data-design~="weight-bold"]{font-weight:700}
+[data-design~="line-tight"]{line-height:1.2}
+[data-design~="line-normal"]{line-height:1.5}
+[data-design~="line-loose"]{line-height:2}
+[data-design~="tracking-tight"]{letter-spacing:-.03em}
+[data-design~="tracking-wide"]{letter-spacing:.08em}
+[data-design~="case-upper"]{text-transform:uppercase}
+[data-design~="case-lower"]{text-transform:lowercase}
+[data-design~="case-title"]{text-transform:capitalize}
+[data-design~="pad-none"]{padding:0}
+[data-design~="pad-sm"]{padding:.5rem}
+[data-design~="pad-md"]{padding:1rem}
+[data-design~="pad-lg"]{padding:2rem}
+[data-design~="space-none"]{margin-block:0}
+[data-design~="space-sm"]{margin-block:.5rem}
+[data-design~="space-md"]{margin-block:1rem}
+[data-design~="space-lg"]{margin-block:2rem}
+[data-design~="line-solid"]{border:1px solid currentColor}
+[data-design~="line-dashed"]{border:1px dashed currentColor}
+[data-design~="line-double"]{border:3px double currentColor}
+[data-design~="radius-sm"]{--block-radius:.3rem}
+[data-design~="radius-md"]{--block-radius:.7rem}
+[data-design~="radius-lg"]{--block-radius:1.3rem}
+[data-design~="shadow-soft"]{box-shadow:0 .45rem 1.5rem #0002}
+[data-design~="shadow-hard"]{box-shadow:.35rem .35rem #0004}
+[data-design*="radius-"],[data-design*="radius-"] :is(img,video){border-radius:var(--block-radius)}
+[data-design*="bg-"]{display:flow-root}
+[data-design*="size-"]>:is(h1,h2,h3,h4,h5,h6){font-size:inherit}
+[data-design*="weight-"]>:is(h1,h2,h3,h4,h5,h6){font-weight:inherit}
+[data-design*="tracking-"]>:is(h1,h2,h3,h4,h5,h6){letter-spacing:inherit}
+[data-design*="space-"]>:first-child{margin-block-start:0}
+[data-design*="space-"]>:last-child{margin-block-end:0}

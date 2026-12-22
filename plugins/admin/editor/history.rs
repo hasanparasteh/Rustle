@@ -11,6 +11,10 @@ impl Block {
             align: field::<HtmlSelectElement>(element, "block_align").value(),
             anchor: input("block_anchor"),
             style: field::<HtmlSelectElement>(element, "block_style").value(),
+            design: input("block_design")
+                .split_ascii_whitespace()
+                .map(str::to_owned)
+                .collect(),
             locked: locked(element),
             label: input("block_label"),
             url: input("block_url"),
@@ -26,6 +30,7 @@ impl Block {
         field::<HtmlSelectElement>(&row, "block_align").set_value(&self.align);
         field::<HtmlSelectElement>(&row, "block_style").set_value(&self.style);
         field::<HtmlInputElement>(&row, "block_locked").set_checked(self.locked);
+        field::<HtmlInputElement>(&row, "block_design").set_value(&self.design.join(" "));
         for (name, value) in [
             ("block_anchor", &self.anchor),
             ("block_label", &self.label),
