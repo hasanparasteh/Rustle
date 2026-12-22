@@ -1,0 +1,67 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: rustle
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: rustle
+          MYSQL_USER: rustle
+          MYSQL_PASSWORD: rustle
+          MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mongo:
+        image: mongo:8
+        ports: ["27017:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1}).ok'"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check formatting and lint
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets --all-features -- -D warnings
+      - name: Test headless defaults
+        run: |
+          cargo build --locked
+          python3 tests/api.py
+      - name: Test all features and storage backends
+        run: |
+          cargo test --locked --all-features
+          cargo build --locked --all-features
+          python3 tests/api.py
+          TEST_DATABASE_URL=postgres://postgres:rustle@127.0.0.1:5432/postgres python3 tests/api.py
+          TEST_DATABASE_URL=mysql://rustle:rustle@127.0.0.1:3306/rustle python3 tests/api.py
+          TEST_DATABASE_URL=mongodb://127.0.0.1:27017/rustle python3 tests/api.py
+      - name: Test admin and all themes in Chrome
+        working-directory: themes
+        run: |
+          npm ci
+          npm test -- --admin

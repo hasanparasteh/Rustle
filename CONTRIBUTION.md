@@ -32,6 +32,16 @@ The Python checks need Python 3. Theme and panel checks need Node, npm and Googl
 For storage changes rerun the API suite with `TEST_DATABASE_URL` set to a disposable database
 for each driver. The suite overwrites and deletes entries. Never use a shared database.
 
+## Releases
+
+Run **Actions → Release binaries → Run workflow** to test packaging without publishing.
+Each native runner builds both executables and runs the API suite against each one.
+The archives remain available as workflow artifacts for seven days.
+
+Publishing a GitHub release or prerelease triggers the same builds for the release tag.
+After every build succeeds, the publish job attaches the archives and `SHA256SUMS`
+to that release. A rerun replaces matching asset names. Pushing a tag alone runs CI.
+
 ## Pull requests
 
 Explain the change, list tests run and flag compatibility or migration concerns.

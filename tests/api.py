@@ -9,7 +9,8 @@ from urllib.error import HTTPError
 token = secrets.token_hex()
 env = dict(os.environ, RUSTLE_BIND="127.0.0.1:0", RUSTLE_TOKEN=token)
 env["DATABASE_URL"] = os.getenv("TEST_DATABASE_URL", "sqlite::memory:")
-server = subprocess.Popen(["target/debug/rustle"], env=env, stderr=subprocess.PIPE, text=True)
+binary = os.getenv("RUSTLE_BIN", "target/debug/rustle")
+server = subprocess.Popen([binary], env=env, stderr=subprocess.PIPE, text=True)
 
 
 def call(path, status=200, data=None, method=None, auth=True):

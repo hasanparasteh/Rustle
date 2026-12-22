@@ -5,6 +5,17 @@
 A headless CMS for posts and pages. One Rust binary serves JSON. SQLite is the default.
 Themes run separately, so the API needs no JavaScript runtime.
 
+## Download
+
+Choose a [release](https://github.com/hasanparasteh/Rustle/releases) archive for your system.
+Linux and macOS builds cover x86_64 and aarch64 (ARM64). Windows builds cover x86_64.
+Compare the archive's SHA-256 digest with `SHA256SUMS` before extracting.
+
+Each archive contains two standalone executables with all four database drivers.
+Run `rustle` for the headless API or `rustle-admin` for the same API with the panel.
+Set `RUSTLE_TOKEN` first. On Windows the executables end in `.exe`.
+The optional Node theme host runs separately from the source checkout.
+
 ## Run
 
 Use stable Rust. If you just installed rustup, run `. "$HOME/.cargo/env"` first.
@@ -119,6 +130,9 @@ Edits, deletions and unpublishing can remain visible until expiry. Set `CACHE_SE
 for immediate updates. Admin routes are never proxied.
 
 ## Checks
+
+[GitHub Actions](https://github.com/hasanparasteh/Rustle/actions/workflows/ci.yml)
+runs the test suite on each push and pull request. These commands test locally with SQLite.
 
 ```sh
 cargo test --all-features
