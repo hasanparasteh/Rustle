@@ -54,7 +54,8 @@ jobs:
             if [[ "$RUNNER_OS" == macOS ]]; then
               cargo build --release --locked --target aarch64-apple-darwin "$@"
               lipo -create target/release/rustle target/aarch64-apple-darwin/release/rustle -output "$out"
-              lipo "$out" -verify_arch x86_64 arm64
+              lipo "$out" -verify_arch x86_64
+              lipo "$out" -verify_arch arm64
             else
               cp "target/release/rustle$exe" "$out"
             fi
