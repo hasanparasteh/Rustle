@@ -1,5 +1,7 @@
 use super::*;
 use checks::Article;
+#[path = "../../../src/seo/templates.rs"]
+mod templates;
 use std::cell::Cell;
 thread_local!(static PENDING:Cell<bool>=const{Cell::new(true)});
 
@@ -34,6 +36,19 @@ fn display(selector: &str, value: &str) -> Result {
     Ok(())
 }
 
+fn show_image(selector: &str, src: &str) -> Result {
+    if let Some(node) = document().query_selector(selector)? {
+        if inline::safe_link(src) && (src.starts_with("/media/") || src.starts_with("https://")) {
+            if node.get_attribute("src").as_deref() != Some(src) {
+                node.set_attribute("src", src)?;
+            }
+        } else {
+            node.remove_attribute("src")?;
+        }
+    }
+    Ok(())
+}
+
 pub fn suggest() -> Result {
     let summary = units()
         .iter()
@@ -54,18 +69,38 @@ pub fn suggest() -> Result {
 
 fn update() -> Result {
     let snippet = by_id("snippet");
-    let site = snippet.get_attribute("data-site").unwrap_or_default();
-    let base = snippet.get_attribute("data-origin").unwrap_or_default();
-    let title = nonempty(input("seo_title").value(), &format!("{} · {site}", title()));
+    let attr = |name| snippet.get_attribute(name).unwrap_or_default();
+    let site = attr("data-site");
+    let base = attr("data-origin");
     let slug = input("slug").value();
     let url = format!("{base}/{}/{slug}", input("kind").value());
     let mut body = String::new();
     let mut headings = String::new();
     let mut article = Article::default();
+    if let Some(proof) = document().get_element_by_id("proof") {
+        body = proof.unchecked_ref::<HtmlElement>().inner_text();
+        let nodes = proof.query_selector_all("h2,h3,h4,h5,h6")?;
+        for i in 0..nodes.length() {
+            if let Some(text) = nodes.get(i).and_then(|node| node.text_content()) {
+                headings.push_str(&text);
+                headings.push('\n');
+            }
+        }
+        article.missing_alt = proof
+            .query_selector_all(r#"img:not([alt]),img[alt=""]"#)?
+            .length() as usize;
+        article.internal = proof.query_selector(r#"a[href^="/"]"#)?.is_some();
+        article.external = proof.query_selector(r#"a[href^="http"]"#)?.is_some();
+    }
     for block in units() {
         let value = text(&block).value();
         if !body.is_empty() {
             body.push_str("\n\n")
+        }
+        let label = field::<HtmlInputElement>(&block, "block_label").value();
+        if !label.is_empty() {
+            body.push_str(&label);
+            body.push('\n');
         }
         body.push_str(&value);
         let tag = kind(&block).value();
@@ -89,8 +124,22 @@ fn update() -> Result {
         }
     }
     let excerpt = field::<HtmlTextAreaElement>(&by_id("editor"), "excerpt").value();
-    let fallback = nonempty(excerpt, &body.chars().take(155).collect::<String>());
-    let description = nonempty(description().value(), &fallback);
+    let fallback = nonempty(templates::summary(&body, 155), &attr("data-summary"));
+    let vars = templates::Variables {
+        title: &title(),
+        site: &site,
+        separator: &nonempty(attr("data-separator"), "·"),
+        author: &nonempty(
+            input("seo_author").value(),
+            &nonempty(attr("data-author"), &site),
+        ),
+        year: &attr("data-year"),
+        excerpt: &nonempty(excerpt, &fallback),
+    };
+    let default_title = nonempty(attr("data-title"), templates::DEFAULT_TITLE);
+    let default_description = nonempty(attr("data-description"), templates::DEFAULT_DESCRIPTION);
+    let title = vars.expand(&nonempty(input("seo_title").value(), &default_title));
+    let description = vars.expand(&nonempty(description().value(), &default_description));
     display(
         "#snippet small",
         &nonempty(input("seo_canonical").value(), &url),
@@ -99,6 +148,13 @@ fn update() -> Result {
     display("#snippet p", &description)?;
     let social_title = nonempty(input("seo_socialTitle").value(), &title);
     let social_description = nonempty(input("seo_socialDescription").value(), &description);
+    let featured = nonempty(input("featured").value(), &attr("data-image"));
+    let image = nonempty(input("seo_socialImage").value(), &featured);
+    show_image("#social-preview img", &image)?;
+    show_image(
+        "#x-preview img",
+        &nonempty(input("seo_xImage").value(), &image),
+    )?;
     display("#social-preview strong", &social_title)?;
     display("#social-preview p", &social_description)?;
     display(
@@ -152,6 +208,12 @@ pub fn start() -> Result {
     let Some(pane) = document().get_element_by_id("seo-inspector") else {
         return Ok(());
     };
+    // Metadata-only sessions have no block editor or autosave listener.
+    if document().get_element_by_id("proof").is_some() {
+        let listener = Closure::<dyn Fn()>::new(changed);
+        pane.add_event_listener_with_callback("input", listener.as_ref().unchecked_ref())?;
+        listener.forget();
+    }
     let timer = Closure::<dyn Fn()>::new(move || {
         if pane.has_attribute("open")
             && PENDING.replace(false)

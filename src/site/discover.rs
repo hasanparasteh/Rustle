@@ -2,6 +2,13 @@ use super::*;
 use crate::inline::safe_link;
 use axum::{Json, http::header::LOCATION};
 
+pub(super) fn indexnow_key() -> Option<String> {
+    env::var("RUSTLE_INDEXNOW_KEY").ok().filter(|key| {
+        (8..=128).contains(&key.len())
+            && key.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+    })
+}
+
 const XML: &str = "application/xml; charset=utf-8";
 const TEXT: &str = "text/plain; charset=utf-8";
 const CHUNK: u32 = 500;
@@ -21,7 +28,7 @@ fn xml(text: &str) -> String {
     html! {(text)}.into_string()
 }
 
-fn redirect(site: &Value, path: &str) -> Option<Response> {
+pub(super) fn redirect(site: &Value, path: &str) -> Option<Response> {
     for rule in site["redirects"].as_array()? {
         let from = value(rule, "from");
         let tail = match from.strip_suffix('*') {
@@ -58,9 +65,7 @@ pub(super) async fn resource(
     if let Some(response) = redirect(site, path) {
         return Ok(Some(response));
     }
-    if let Ok(key) = env::var("RUSTLE_INDEXNOW_KEY")
-        && (8..=128).contains(&key.len())
-        && key.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+    if let Some(key) = indexnow_key()
         && path == format!("/{key}.txt")
     {
         return Ok(Some(reply(TEXT, key)));
@@ -241,11 +246,25 @@ async fn sitemap(db: &Cms, site: &Value, base: &str, kind: &str, offset: u32) ->
             xml(&meta.canonical),
             seo::iso_date(entry.updated)
         ));
-        if !meta.image.is_empty() {
+        let mut images = std::collections::BTreeSet::from([meta.image]);
+        for block in crate::content::blocks(&entry.content).unwrap_or_default() {
+            if matches!(
+                block.kind.as_str(),
+                "image" | "gallery" | "cover" | "media-text"
+            ) {
+                images.extend(
+                    block
+                        .url
+                        .split_whitespace()
+                        .map(|src| seo::absolute(base, src)),
+                );
+            }
+        }
+        for image in images.iter().filter(|url| !url.is_empty()).take(1000) {
             out.push_str(&format!(
                 "<image:image><image:loc>{}</image:loc></image:image>",
-                xml(&meta.image)
-            ))
+                xml(image)
+            ));
         }
         out.push_str("</url>");
     })
@@ -260,12 +279,19 @@ async fn feed(db: &Cms, site: &Value, base: &str) -> Api<String> {
         xml(seo::site_name(site)),
         xml(value(site, "description"))
     );
-    visible(db,site,"posts",0,50,|entry|{
-        let route=format!("/posts/{}",entry.slug);
-        let meta=Metadata::new(site,base,&route,entry);
-        out.push_str(&format!("<item><title>{}</title><link>{base}{route}</link><guid>{base}{route}</guid><description>{} {} {}</description></item>",
-            xml(&entry.content.title),xml(value(site,"rssBefore")),xml(&meta.description),xml(value(site,"rssAfter"))));
-    }).await?;
+    visible(db, site, "posts", 0, 50, |entry| {
+        let route = format!("/posts/{}", entry.slug);
+        let meta = Metadata::new(site, base, &route, entry);
+        out.push_str(&format!(
+            "<item><title>{}</title><link>{base}{route}</link><guid>{base}{route}</guid>\
+             <description>{} {} {}</description></item>",
+            xml(&entry.content.title),
+            xml(value(site, "rssBefore")),
+            xml(&meta.description),
+            xml(value(site, "rssAfter"))
+        ));
+    })
+    .await?;
     out.push_str("</channel></rss>");
     Ok(out)
 }
@@ -275,31 +301,59 @@ async fn special(db: &Cms, site: &Value, base: &str, kind: &str, offset: u32) ->
     let mut out = String::from(
         r#"<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">"#,
     );
-    visible(db,site,"posts",offset,CHUNK,|entry|{
-        let path=format!("/posts/{}",entry.slug);
-        let meta=Metadata::new(site,base,&path,entry);
-        if meta.canonical!=format!("{base}{path}"){return}
-        let mut tags=String::new();
-        if kind=="news"{
-            let seo=entry.content.fields.get("seo").unwrap_or(&Value::Null);
-            if seo["articleType"]!="NewsArticle"{return}
-            let stamp=value(seo,"published");
-            let Ok(date)=OffsetDateTime::parse(stamp,&Rfc3339)else{return};
-            let age=OffsetDateTime::now_utc()-date;
-            if age.is_negative()||age>time::Duration::days(2){return}
-            let language=first(&[value(site,"language"),"en"]);
-            tags=format!("<news:news><news:publication><news:name>{}</news:name><news:language>{}</news:language></news:publication><news:publication_date>{}</news:publication_date><news:title>{}</news:title></news:news>",
-                xml(seo::site_name(site)),xml(language),xml(stamp),xml(&entry.content.title));
-        }else if !meta.image.is_empty()&&!meta.description.is_empty(){
-            for block in crate::content::blocks(&entry.content).unwrap_or_default(){
-                if block.kind!="video"||!safe_link(&block.url){continue}
-                let video=seo::absolute(base,&block.url);
-                tags.push_str(&format!("<video:video><video:thumbnail_loc>{}</video:thumbnail_loc><video:title>{}</video:title><video:description>{}</video:description><video:content_loc>{}</video:content_loc></video:video>",
-                    xml(&meta.image),xml(&meta.title),xml(&meta.description),xml(&video)));
+    visible(db, site, "posts", offset, CHUNK, |entry| {
+        let path = format!("/posts/{}", entry.slug);
+        let meta = Metadata::new(site, base, &path, entry);
+        if meta.canonical != format!("{base}{path}") {
+            return;
+        }
+        let mut tags = String::new();
+        if kind == "news" {
+            let seo = entry.content.fields.get("seo").unwrap_or(&Value::Null);
+            if seo["articleType"] != "NewsArticle" {
+                return;
+            }
+            let stamp = value(seo, "published");
+            let Ok(date) = OffsetDateTime::parse(stamp, &Rfc3339) else {
+                return;
+            };
+            let age = OffsetDateTime::now_utc() - date;
+            if age.is_negative() || age > time::Duration::days(2) {
+                return;
+            }
+            let language = first(&[value(site, "language"), "en"]);
+            tags = format!(
+                "<news:news><news:publication><news:name>{}</news:name>\
+                 <news:language>{}</news:language></news:publication>\
+                 <news:publication_date>{}</news:publication_date>\
+                 <news:title>{}</news:title></news:news>",
+                xml(seo::site_name(site)),
+                xml(language),
+                xml(stamp),
+                xml(&entry.content.title)
+            );
+        } else if !meta.image.is_empty() && !meta.description.is_empty() {
+            for block in crate::content::blocks(&entry.content).unwrap_or_default() {
+                if block.kind != "video" || !safe_link(&block.url) {
+                    continue;
+                }
+                let video = seo::absolute(base, &block.url);
+                tags.push_str(&format!(
+                    "<video:video><video:thumbnail_loc>{}</video:thumbnail_loc>\
+                     <video:title>{}</video:title><video:description>{}</video:description>\
+                     <video:content_loc>{}</video:content_loc></video:video>",
+                    xml(&meta.image),
+                    xml(&meta.title),
+                    xml(&meta.description),
+                    xml(&video)
+                ));
             }
         }
-        if !tags.is_empty(){out.push_str(&format!("<url><loc>{base}{path}</loc>{tags}</url>"))}
-    }).await?;
+        if !tags.is_empty() {
+            out.push_str(&format!("<url><loc>{base}{path}</loc>{tags}</url>"));
+        }
+    })
+    .await?;
     out.push_str("</urlset>");
     Ok(out)
 }

@@ -57,17 +57,8 @@ pub fn hidden(site: &Value, entry: &Entry) -> bool {
             .is_some_and(|s| s["noindex"] == true)
 }
 
-pub fn summary(text: &str, limit: usize) -> String {
-    let plain = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    let mut chars = plain
-        .chars()
-        .filter(|c| !matches!(c, '*' | '~' | '\u{60}' | '#'));
-    let mut result = chars.by_ref().take(limit).collect::<String>();
-    if chars.next().is_some() {
-        result.push('…')
-    }
-    result
-}
+pub mod templates;
+pub use templates::summary;
 
 pub struct Metadata {
     pub title: String,
@@ -92,43 +83,28 @@ impl Metadata {
             &text,
             value(site, "description"),
         ]);
-        let expand = |input: &str| {
-            // Expand template variables once, leaving the author's text literal.
-            let mut out = String::new();
-            for (i, key) in input.split("%%").enumerate() {
-                if i % 2 == 0 {
-                    out.push_str(key);
-                    continue;
-                }
-                out.push_str(match key {
-                    "title" => &entry.content.title,
-                    "site" | "sitename" => name,
-                    "sep" => first(&[value(site, "separator"), "·"]),
-                    "excerpt" => excerpt,
-                    "author" => author,
-                    "year" => {
-                        out.push_str(&OffsetDateTime::now_utc().year().to_string());
-                        continue;
-                    }
-                    _ => key,
-                })
-            }
-            out.trim().to_owned()
+        let vars = templates::Variables {
+            title: &entry.content.title,
+            site: name,
+            separator: first(&[value(site, "separator"), "·"]),
+            excerpt,
+            author,
+            year: &OffsetDateTime::now_utc().year().to_string(),
         };
         let default_title = if path == "/" {
             "%%site%%"
         } else {
-            "%%title%% %%sep%% %%site%%"
+            templates::DEFAULT_TITLE
         };
-        let title = expand(first(&[
+        let title = vars.expand(first(&[
             value(seo, "title"),
             value(site, &format!("{kind}Title")),
             default_title,
         ]));
-        let description = expand(first(&[
+        let description = vars.expand(first(&[
             value(seo, "description"),
             value(site, &format!("{kind}Description")),
-            "%%excerpt%%",
+            templates::DEFAULT_DESCRIPTION,
         ]));
         let canonical = absolute(base, value(seo, "canonical"));
         let featured = fields.get("featured").and_then(Value::as_str).unwrap_or("");

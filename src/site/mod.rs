@@ -1,6 +1,8 @@
 //! Public themes run on a separate listener without admin routes or sessions.
 mod cache;
 mod discover;
+#[cfg(feature = "admin")]
+pub(crate) mod indexnow;
 mod renderer;
 mod template;
 

@@ -355,6 +355,11 @@
     "Upload failed": "بارگذاری ناموفق بود",
     "Choose an image": "یک تصویر انتخاب کن",
     "File saved to Media. Choose where to insert it.": "فایل در رسانه‌ها ذخیره شد. جایی برای درج آن انتخاب کن.",
-    "Setup was interrupted. Check storage access and restart Rustle to resume.": "راه‌اندازی نیمه‌کاره ماند. دسترسی به فضای ذخیره‌سازی را بررسی کن و برای ادامه Rustle را دوباره اجرا کن."
+    "Setup was interrupted. Check storage access and restart Rustle to resume.": "راه‌اندازی نیمه‌کاره ماند. دسترسی به فضای ذخیره‌سازی را بررسی کن و برای ادامه Rustle را دوباره اجرا کن.",
+    "IndexNow accepted the URL.": "IndexNow نشانی را دریافت کرد.",
+    "Send URL to IndexNow": "ارسال نشانی به IndexNow",
+    "Mobile preview": "پیش‌نمایش موبایل",
+    "Desktop preview": "پیش‌نمایش دسکتاپ",
+    "Search preview": "پیش‌نمایش جستجو"
   }
 }

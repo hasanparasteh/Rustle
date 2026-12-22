@@ -163,7 +163,7 @@ pub async fn view(db: &Cms, user: &User, view: &View) -> Api<Markup> {
         .await
         .map_err(database_error)?
         .unwrap_or_else(|| json!({}));
-    let inventory = view.status == "audit";
+    let inventory = matches!(view.status.as_str(), "audit" | "notified");
     let rows = if inventory {
         audit::list(db, user, view, &site).await?
     } else {
@@ -176,6 +176,9 @@ pub async fn view(db: &Cms, user: &User, view: &View) -> Api<Markup> {
                 a.file href=(if inventory{"/admin?view=seo"}else{"/admin?view=seo&status=audit"}){
                     (t(if inventory{"Settings"}else{"Content audit"}))
                 }
+            }
+            @if view.status == "notified" {
+                p role="status" { (t("IndexNow accepted the URL.")) }
             }
             @if inventory{(rows)}@else{
                 form #seo-settings method="post" action="/admin"{

@@ -217,6 +217,8 @@ fn editor(entry: &Entry, user: &User, versions: Markup, metadata: Markup) -> Res
                                     }
                                     button #append type="button" data-do="add" { "+ " (t("Add block")) }
                                 } @else {
+                                    input type="hidden" name="featured" value=(field("featured"));
+                                    textarea hidden name="excerpt" { (field("excerpt")) }
                                     div #proof { (content::render(content)) }
                                 }
                             }

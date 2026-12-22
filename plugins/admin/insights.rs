@@ -166,7 +166,13 @@ pub async fn metadata(db: &Cms, entry: &Entry, editable: bool) -> Api<Markup> {
             @if editable{
                 button type="button" data-do="suggest" {(t("Use title and excerpt"))}
             }
-            div #snippet data-site=(seo::site_name(&site)) data-origin=(base) {
+            label.preview-mode { input type="checkbox" id="desktop-snippet"; (t("Desktop preview")) }
+            div #snippet data-site=(seo::site_name(&site)) data-origin=(base)
+                data-year=(OffsetDateTime::now_utc().year()) data-author=(value(&site,"author"))
+                data-title=(value(&site,&format!("{}Title",entry.kind)))
+                data-description=(value(&site,&format!("{}Description",entry.kind)))
+                data-summary=(value(&site,"description")) data-separator=(value(&site,"separator"))
+                data-image=(value(&site,"image")) {
                 small dir="ltr"{(meta.canonical)}
                 h3 dir="auto"{(meta.title)}
                 p dir="auto"{(meta.description)}
@@ -196,9 +202,21 @@ pub async fn metadata(db: &Cms, entry: &Entry, editable: bool) -> Api<Markup> {
                 @for (key,label) in [("socialTitle","Social title"),("socialDescription","Social description"),("socialImage","Social image"),
                     ("xTitle","X title"),("xDescription","X description"),("xImage","X image")]{
                     (text(key,label))
+                    @if editable && matches!(key, "socialImage" | "xImage") {
+                        button type="button" data-do=(format!("seo_{key}")){(t("Choose image"))}
+                    }
                 }
-                div #social-preview{strong{(meta.social_title)}p{(meta.social_description)}}
+                div #social-preview{
+                    small dir="ltr" { "Open Graph" }
+                    img loading="lazy" alt="" src=[(!meta.image.is_empty()).then_some(&meta.image)];
+                    strong{(meta.social_title)}
+                    p{(meta.social_description)}
+                }
+                @let x_image = seo::absolute(&base,value(seo,"xImage"));
+                @let x_image = seo::first(&[&x_image,&meta.image]);
                 div #x-preview{
+                    small dir="ltr" { "X" }
+                    img loading="lazy" alt="" src=[(!x_image.is_empty()).then_some(x_image)];
                     strong{(seo::first(&[value(seo,"xTitle"),&meta.social_title]))}
                     p{(seo::first(&[value(seo,"xDescription"),&meta.social_description]))}
                 }

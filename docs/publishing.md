@@ -78,6 +78,7 @@ imported. Treat those settings as public.
 
 In the document sidebar, set a focus phrase, synonyms and related phrases.
 Inspect the search snippet, social cards, schema and indexing choices.
+The live preview supports site templates and images from the media library.
 The readability checks include sentence length, paragraphs, headings and
 English-specific estimates. The local score is an editing aid. It does not
 measure search rankings. English and Persian writers can use the same editor.
@@ -102,6 +103,15 @@ in `$1`. The two terminal statuses do not need a target.
 The public listener serves robots directives, XML sitemaps, RSS, llms.txt and
 structured search metadata. Drafts are excluded. Entries marked noindex can
 still be viewed directly. Use a draft for unpublished content.
+
+### IndexNow
+
+To opt in, set `RUSTLE_INDEXNOW_KEY` to an 8–128 character key containing
+letters, digits or hyphens and configure the public HTTPS origin. The public
+site serves the verification file at `/<key>.txt`. Under **SEO → Content audit**,
+choose **Send URL to IndexNow** on a published item. The server verifies visibility,
+redirects and the canonical URL before sending one address to [IndexNow](https://www.indexnow.org/documentation).
+No notification is sent on save. Acceptance does not guarantee inclusion in search.
 
 Rustle implements its own search tools. It has no connection to Yoast's paid
 AI, rank tracking, cloud integrations, Semrush data or WordPress-only add-ons.

@@ -116,8 +116,11 @@ details{border-block-start:1px solid var(--line)}
 summary{font-size:14px}
 #snippet,#social-preview,#x-preview,#suggestions:not(:empty),.audit,#score{padding:14px;background:#202027;border-radius:8px;margin-block:12px;overflow-wrap:anywhere}
 #snippet h3{margin:6px 0;color:#aebaff}
-#snippet.desktop{font-size:11px}
-#snippet.desktop h3{font-size:13px}
+#seo-inspector:has(#desktop-snippet:checked) #snippet{font-size:11px}
+#seo-inspector:has(#desktop-snippet:checked) #snippet h3{font-size:13px}
+#seo-inspector :is(#social-preview,#x-preview) img{display:block;width:100%;aspect-ratio:1.91;object-fit:cover;border-radius:4px;margin-block:8px}
+#seo-inspector :is(#social-preview,#x-preview) img:not([src]){display:none}
+#seo-inspector :is(#social-preview,#x-preview) small{display:block;margin-block-end:6px;color:var(--soft)}
 #snippet p,#social-preview p,#x-preview p{margin:0}
 #checks{font-size:13px;list-style:none;padding:0}
 #checks li{margin-bottom:8px}

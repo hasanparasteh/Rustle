@@ -44,6 +44,10 @@ fn inspect(item: Entry, site: &Value) -> Report {
 }
 
 pub(super) async fn list(db: &Cms, user: &User, view: &View, site: &Value) -> Api<Markup> {
+    #[cfg(feature = "site")]
+    let notify = crate::site::indexnow::enabled(site);
+    #[cfg(not(feature = "site"))]
+    let notify = false;
     let mut reports = Vec::new();
     let mut incoming = BTreeMap::<String, usize>::new();
     let mut phrases = BTreeMap::<String, usize>::new();
@@ -101,6 +105,14 @@ pub(super) async fn list(db: &Cms, user: &User, view: &View, site: &Value) -> Ap
                 }
                 @for link in row.links.iter().filter(|link|!paths.contains(link)){
                     small.review{(t("Broken link")) " " (link)}
+                }
+                @if notify && !row.hidden {
+                    form method="post" action="/admin" {
+                        (csrf(user))
+                        input type="hidden" name="kind" value=(kind);
+                        input type="hidden" name="slug" value=(slug);
+                        button name="action" value="indexnow" { (t("Send URL to IndexNow")) }
+                    }
                 }
                 details{
                     summary{(t("Quick edit"))}

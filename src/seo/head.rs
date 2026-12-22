@@ -48,8 +48,12 @@ pub fn head(site: &Value, base: &str, entry: &Entry, meta: &Metadata) -> Html {
         meta name="author" content=(meta.author);
         link rel="canonical" href=(meta.canonical);
         link rel="stylesheet" href="/_rustle/blocks.css";
-        link rel="alternate" type="application/rss+xml" href="/rss.xml" title=(site_name(site));
-        link rel="sitemap" type="application/xml" href="/sitemap.xml";
+        @if site["rss"] != false {
+            link rel="alternate" type="application/rss+xml" href="/rss.xml" title=(site_name(site));
+        }
+        @if site["sitemap"] != false && site["noindex"] != true {
+            link rel="sitemap" type="application/xml" href="/sitemap.xml";
+        }
         @for (key,label) in [
             ("google","google-site-verification"),("bing","msvalidate.01"),
             ("baidu","baidu-site-verification"),("yandex","yandex-verification"),

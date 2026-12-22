@@ -49,12 +49,13 @@ with TemporaryDirectory() as folder:
     token = secrets.token_hex()
     env = dict(os.environ, RUSTLE_BIND="127.0.0.1:0", RUSTLE_TOKEN=token,
                DATABASE_URL="sqlite::memory:", RUSTLE_SITE_BIND="127.0.0.1:0",
-               RUSTLE_HOME=folder, RUSTLE_ROOT=folder)
+               RUSTLE_HOME=folder, RUSTLE_ROOT=folder, RUSTLE_INDEXNOW_KEY='rustle-example-key')
     server = subprocess.Popen([os.getenv("RUSTLE_BIN", "target/debug/rustle")],
                               env=env, stderr=subprocess.PIPE, text=True)
     try:
         api = server.stderr.readline().split()[-1]
         site = server.stderr.readline().split()[-1]
+        assert get("/rustle-example-key.txt") == "rustle-example-key"
         assert "Latest posts" in get("/", cache="miss")
         get("/", cache="hit")
         content = dict(title="Story", body="A story", published=True)
@@ -96,6 +97,11 @@ with TemporaryDirectory() as folder:
                 ET.fromstring(response)
             assert "invisible" not in response and "private" not in response
         assert "/posts/entry" in get("/posts-sitemap.xml")
+        gallery = {"type":"gallery", "text":"Photos", "url":"/first.jpg /second.jpg /first.jpg"}
+        put("/pages/gallery", dict(content,body="Photos",fields={"blocks":[gallery]}))
+        images = get("/pages-sitemap.xml")
+        assert images.count("site.test/first.jpg") == images.count("site.test/second.jpg") == 1
+        ET.fromstring(images)
         assert "A story" in get("/old/start")
         get("/removed", 410)
         settings.update(news=True, video=True, business="LocalBusiness", city="Oslo")

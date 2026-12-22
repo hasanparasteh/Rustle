@@ -196,15 +196,17 @@ pub fn apply_link() -> Result {
 
 async fn populate(grid: &Element) -> Result {
     let items = request("/admin/files/list", None).await?;
+    let images_only = matches!(
+        dialog("library").get_attribute("data-target").as_deref(),
+        Some("featured" | "seo_socialImage" | "seo_xImage")
+    );
     grid.set_text_content(None);
     for item in js_sys::Array::from(&items) {
         let button = document().create_element("button")?;
         let url = property(&item, "url")?;
         let kind = property(&item, "kind")?;
         let name = property(&item, "name")?;
-        if dialog("library").get_attribute("data-target").as_deref() == Some("featured")
-            && kind != "image"
-        {
+        if images_only && kind != "image" {
             continue;
         }
         button.set_attribute("type", "button")?;
@@ -241,11 +243,11 @@ fn choose(ty: &str, url: &str, name: &str) -> Result {
                     .set_value(url);
                 return apply_link();
             }
-            Some("featured") => {
+            Some(field_name @ ("featured" | "seo_socialImage" | "seo_xImage")) => {
                 if ty != "image" {
                     return Err(message("data-image").into());
                 }
-                field::<HtmlInputElement>(&by_id("editor"), "featured").set_value(url);
+                field::<HtmlInputElement>(&by_id("editor"), field_name).set_value(url);
                 autosave::changed();
                 picker.close();
                 return Ok(());

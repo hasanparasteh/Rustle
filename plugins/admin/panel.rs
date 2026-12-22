@@ -427,6 +427,11 @@ async fn submit(
         "update" | "factor-on" | "factor-off" | "enroll" | "create" | "manage" | "remove-user" => {
             account::update(&db, &access, headers, &user, &fields).await
         }
+        #[cfg(feature = "site")]
+        "indexnow" if user.role.allows(Permission::SearchSettings) => {
+            crate::site::indexnow::send(&db, get("kind"), get("slug")).await?;
+            Ok(Redirect::to("/admin?view=seo&status=notified").into_response())
+        }
         "search-settings" | "search-import" | "search-quick"
             if user.role.allows(Permission::SearchSettings) =>
         {

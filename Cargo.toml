@@ -60,4 +60,4 @@ vault = ["dep:hpke", "dep:tempfile", "dep:base64", "dep:zeroize", "dep:chacha20p
 media = ["dep:s3", "dep:url", "dep:chacha20poly1305", "axum/multipart"]
 render = ["dep:maud", "dep:url", "dep:pulldown-cmark", "dep:time"]
 site = ["plugins", "render", "dep:reqwest"]
-admin = ["plugins", "dep:sha2", "render", "media", "tls", "vault", "dep:serde_urlencoded", "dep:argon2", "dep:totp-rs", "tokio/sync"]
+admin = ["plugins", "reqwest?/rustls-tls-webpki-roots-no-provider", "dep:sha2", "render", "media", "tls", "vault", "dep:serde_urlencoded", "dep:argon2", "dep:totp-rs", "tokio/sync"]

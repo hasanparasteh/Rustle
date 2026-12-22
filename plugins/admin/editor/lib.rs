@@ -49,7 +49,10 @@ fn dialog(id: &str) -> HtmlDialogElement {
     by_id(id).unchecked_into()
 }
 fn units() -> Vec<Element> {
-    let nodes = by_id("blocks").children();
+    let Some(container) = document().get_element_by_id("blocks") else {
+        return Vec::new();
+    };
+    let nodes = container.children();
     (0..nodes.length()).filter_map(|i| nodes.item(i)).collect()
 }
 fn active() -> Element {
@@ -233,7 +236,9 @@ fn action(name: &str, block: Element) -> Result {
             dialog("library").close();
             return Ok(());
         }
-        "library" | "featured" | "link" => return media::library(name, &block),
+        "library" | "featured" | "link" | "seo_socialImage" | "seo_xImage" => {
+            return media::library(name, &block);
+        }
         "apply-link" => return media::apply_link(),
         "undo" | "redo" => return history::restore(name == "undo"),
         "outline" => {
@@ -416,7 +421,9 @@ fn dispatch(event: Event) -> Result {
     };
     let unit = target.closest(".unit")?;
     if matches!(event.type_().as_str(), "input" | "change")
-        && target.closest("dialog,#blocks-list,[data-mode]")?.is_none()
+        && target
+            .closest("dialog,#blocks-list,[data-mode],.preview-mode")?
+            .is_none()
     {
         autosave::changed();
     }
@@ -523,7 +530,7 @@ fn dispatch(event: Event) -> Result {
 #[wasm_bindgen(start)]
 pub fn mount() -> Result {
     if document().get_element_by_id("blocks").is_none() {
-        return Ok(());
+        return insights::start();
     }
     let editor: HtmlFormElement = by_id("editor").unchecked_into();
     for block in units() {
