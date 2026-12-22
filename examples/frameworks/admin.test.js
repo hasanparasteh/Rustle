@@ -46,6 +46,9 @@ async function checkBlockTools(p) {
   const gallery = p.locator(".unit[data-kind=gallery]");
   await p.locator("#upload").setInputFiles(["../../site/preview.png","../../site/preview.png"]);
   await p.waitForSelector("#editor:not([aria-busy])");
+  await gallery.locator(".media-settings summary").click();
+  await gallery.locator("[name=block_width]").fill("140");
+  await gallery.locator("[name=block_ratio]").selectOption("1:1");
   const captions = gallery.locator("input[data-caption]");
   await captions.first().fill("One");
   await captions.last().fill("Two");
@@ -224,6 +227,7 @@ export async function testAdmin(browser, api, site, token, root) {
   assert.match(published,/<em>Heading<\/em>/);
   assert.match(published,/<th><strong>شهر 🙂<\/strong><\/th>/);
   if (process.env.RUSTLE_S3_ENDPOINT) {
+    assert.deepEqual(saved.fields.blocks.at(-1).media, {width:140,ratio:"1:1"});
     assert.match(published, /<figcaption>Two<\/figcaption>.*<figcaption>One<\/figcaption>/s);
   }
   await p.click("a.row");

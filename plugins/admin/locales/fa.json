@@ -412,6 +412,17 @@
     "Insert after": "افزودن بعد",
     "Heading": "تیتر",
     "Ungroup": "خروج از گروه",
-    "Select at least two adjacent unlocked blocks.": "حداقل دو بلوکِ کنار هم و بدون قفل انتخاب کن."
+    "Select at least two adjacent unlocked blocks.": "حداقل دو بلوکِ کنار هم و بدون قفل انتخاب کن.",
+    "Media settings": "تنظیمات رسانه",
+    "Width (px)": "عرض (پیکسل)",
+    "Aspect ratio": "نسبت تصویر",
+    "Original": "اصلی",
+    "Crop focus": "جهت برش",
+    "Top": "بالا",
+    "Bottom": "پایین",
+    "Video poster": "پوستر ویدئو",
+    "Loop": "تکرار پخش",
+    "Start muted": "شروع بدون صدا",
+    "Autoplay muted": "پخش خودکار بدون صدا"
   }
 }

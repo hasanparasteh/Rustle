@@ -249,13 +249,25 @@ dialog::backdrop{backdrop-filter:blur(4px)}
 .editbar button{flex-shrink:0;min-width:28px}
 .unit:is([data-kind=gallery],[data-kind=playlist]) .media-preview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:16px}
 .media-preview>div{align-self:end;min-width:0}
-.media-preview>div img{width:100%;height:160px;display:block;object-fit:contain;background:var(--panel);border-radius:8px}
+.media-preview>div img:not([width]){width:100%}
+.media-preview>div img[data-ratio=""]:not([width]){height:160px}
+.media-preview>div img{display:block;object-fit:contain;background:var(--panel);border-radius:8px}
 .media-preview>div>div{display:flex;gap:6px;margin-block:6px}
 .unit .media-preview input{font-size:14px;padding:8px;margin-block:8px 0}
 #editor[data-ready]:not([data-source]) .unit:has(.media-preview [data-caption]) .source{display:none}
 .media-preview button{padding:6px 9px;font-size:13px}
 .media-preview button:disabled{opacity:.35;cursor:default}
 .unit .pick-media{display:none;margin-block:8px;font-size:13px}
+.unit .media-settings{display:none;font:13px/1.5 Manrope,system-ui,sans-serif;margin:0 0 12px;border:0}
+.unit:is([data-kind=gallery],[data-kind=image],[data-kind=cover],[data-kind=media-text],[data-kind=video],[data-kind=audio]) .media-settings{display:block}
+.unit .media-settings summary{font-size:13px;color:var(--soft);margin:0;padding:7px 0}
+.unit .media-settings label,.unit .media-settings input{margin-block:0}
+#writing .media-settings .tools{align-items:flex-end;margin-block:10px;gap:14px}
+.media-settings .dimensions label,.media-settings .poster label{flex:1;min-width:110px}
+.unit .media-settings .tools:not(.playback) input{margin-top:7px}
+.unit:not([data-kind=video]) .media-settings :is(.poster,.playback label:last-child),
+.unit:not([data-kind=video],[data-kind=audio]) .media-settings .playback,
+.unit[data-kind=audio] .media-settings .dimensions{display:none}
 .unit:is([data-kind=gallery],[data-kind=image],[data-kind=cover],[data-kind=media-text],[data-kind=video],[data-kind=audio],[data-kind=playlist],[data-kind=file]) .pick-media{display:inline-flex}
 #writing .rich:empty:before{color:#858595}
 .unit .toolbar select{width:auto;min-width:75px;border:none;padding:6px;margin:0;font-size:12px;background:none}

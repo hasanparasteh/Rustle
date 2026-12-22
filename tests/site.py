@@ -124,6 +124,17 @@ with TemporaryDirectory() as folder:
             body = get(path)
             ET.fromstring(body)
             assert match in body
+        clip = {"type":"video", "url":"/demo.mp4", "text":"A demo",
+                "media":{"poster":"/frame.jpg", "width":320, "ratio":"16:9", "loop":True, "autoplay":True}}
+        put("/posts/movie", dict(content,body=clip["text"], fields={"blocks":[clip]}))
+        movie = get("/posts/movie")
+        assert 'width="320"' in movie and 'data-ratio="16:9"' in movie
+        assert 'poster="/frame.jpg"' in movie and 'loop muted autoplay' in movie
+        assert '"thumbnailUrl":"https://site.test/frame.jpg"' in movie
+        assert "<video:thumbnail_loc>https://site.test/frame.jpg</video:thumbnail_loc>" in get("/video-sitemap.xml")
+        clip["media"]["poster"] = "javascript:alert(1)"
+        put("/posts/movie", dict(content,body=clip["text"], fields={"blocks":[clip]}))
+        assert "javascript:" not in get("/posts/movie") and "frame.jpg" not in get("/video-sitemap.xml")
         widgets = [
             {"type":"site-title"}, {"type":"latest-posts","text":"10"},
             {"type":"page-list","text":"10"}, {"type":"custom-field","text":"weather"},

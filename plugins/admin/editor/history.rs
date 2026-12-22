@@ -7,6 +7,7 @@ impl Block {
             kind: kind(element).value(),
             text: text(element).value(),
             group: list::group(element),
+            media: block::Media::read(element),
             align: field::<HtmlSelectElement>(element, "block_align").value(),
             anchor: input("block_anchor"),
             style: field::<HtmlSelectElement>(element, "block_style").value(),
@@ -21,6 +22,7 @@ impl Block {
         let row = blank(template, &self.kind)?;
         text(&row).set_value(&self.text);
         list::set_group(&row, self.group)?;
+        self.media.set_fields(&row);
         field::<HtmlSelectElement>(&row, "block_align").set_value(&self.align);
         field::<HtmlSelectElement>(&row, "block_style").set_value(&self.style);
         field::<HtmlInputElement>(&row, "block_locked").set_checked(self.locked);

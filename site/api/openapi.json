@@ -1461,6 +1461,57 @@
               "id",
               "layout"
             ]
+          },
+          "media": {
+            "type": "object",
+            "description": "Optional display and playback preferences. The original file stays intact.",
+            "properties": {
+              "width": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8192,
+                "description": "Displayed width in CSS pixels."
+              },
+              "ratio": {
+                "type": "string",
+                "enum": [
+                  "",
+                  "1:1",
+                  "4:3",
+                  "3:2",
+                  "16:9",
+                  "9:16"
+                ]
+              },
+              "position": {
+                "type": "string",
+                "enum": [
+                  "",
+                  "top",
+                  "bottom",
+                  "left",
+                  "right"
+                ],
+                "description": "Crop focus. The default is centered."
+              },
+              "poster": {
+                "type": "string",
+                "description": "A video thumbnail URL or media path."
+              },
+              "loop": {
+                "type": "boolean",
+                "default": false
+              },
+              "muted": {
+                "type": "boolean",
+                "default": false
+              },
+              "autoplay": {
+                "type": "boolean",
+                "default": false,
+                "description": "Start video playback without sound."
+              }
+            }
           }
         },
         "required": [

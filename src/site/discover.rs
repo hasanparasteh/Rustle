@@ -332,17 +332,16 @@ async fn special(db: &Cms, site: &Value, base: &str, kind: &str, offset: u32) ->
                 xml(stamp),
                 xml(&entry.content.title)
             );
-        } else if !meta.image.is_empty() && !meta.description.is_empty() {
+        } else if !meta.description.is_empty() {
             for block in crate::content::blocks(&entry.content).unwrap_or_default() {
-                if block.kind != "video" || !safe_link(&block.url) {
+                let Some((video, thumbnail)) = meta.video_urls(base, &block) else {
                     continue;
-                }
-                let video = seo::absolute(base, &block.url);
+                };
                 tags.push_str(&format!(
                     "<video:video><video:thumbnail_loc>{}</video:thumbnail_loc>\
                      <video:title>{}</video:title><video:description>{}</video:description>\
                      <video:content_loc>{}</video:content_loc></video:video>",
-                    xml(&meta.image),
+                    xml(&thumbnail),
                     xml(&meta.title),
                     xml(&meta.description),
                     xml(&video)

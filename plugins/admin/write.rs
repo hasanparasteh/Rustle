@@ -28,6 +28,31 @@ pub(super) fn parse(values: Vec<(String, String)>) -> Api<(Fields, Vec<Block>)> 
                 "group" => block.group = serde_json::from_str(&value).map_err(|_| BAD)?,
                 "url" => block.url = value,
                 "alt" => block.alt = value,
+                "width" => {
+                    if !value.is_empty() {
+                        block.media.width = Some(
+                            value
+                                .parse::<u16>()
+                                .ok()
+                                .filter(|n| (1..=8192).contains(n))
+                                .ok_or(BAD)?,
+                        )
+                    }
+                }
+                "ratio"
+                    if matches!(value.as_str(), "" | "1:1" | "4:3" | "3:2" | "16:9" | "9:16") =>
+                {
+                    block.media.ratio = value
+                }
+                "position"
+                    if matches!(value.as_str(), "" | "top" | "bottom" | "left" | "right") =>
+                {
+                    block.media.position = value
+                }
+                "poster" => block.media.poster = value,
+                "loop" => block.media.repeat = true,
+                "muted" => block.media.muted = true,
+                "autoplay" => block.media.autoplay = true,
                 "label" => block.label = value,
                 "align" => block.align = value,
                 "anchor" => block.anchor = value,
@@ -87,6 +112,46 @@ pub(super) async fn edit(db: &Cms, v: &View, user: &User) -> Api<Response> {
             .map_err(api_error)?
     };
     Ok(editor(&entry, user, versions, metadata, patterns, proof))
+}
+
+fn media_settings(block: &Block) -> Markup {
+    let media = &block.media;
+    html! {
+        details.media-settings {
+            summary { (t("Media settings")) }
+            div.tools.dimensions {
+                label { (t("Width (px)"))
+                    input type="number" min="1" max="8192" name="block_width" value=[media.width] placeholder=(t("Auto"));
+                }
+                label { (t("Aspect ratio"))
+                    select name="block_ratio" {
+                        option value="" { (t("Original")) }
+                        @for ratio in ["1:1","4:3","3:2","16:9","9:16"] {
+                            option value=(ratio) selected[media.ratio==ratio] { (ratio) }
+                        }
+                    }
+                }
+                label { (t("Crop focus"))
+                    select name="block_position" {
+                        @for (id,name) in [("","Center"),("top","Top"),("bottom","Bottom"),("left","Left"),("right","Right")] {
+                            option value=(id) selected[media.position==id] { (t(name)) }
+                        }
+                    }
+                }
+            }
+            div.tools.poster {
+                label { (t("Video poster"))
+                    input name="block_poster" value=(media.poster) placeholder="https://" dir="ltr";
+                }
+                button type="button" data-do="poster" { (t("Choose image")) }
+            }
+            div.tools.playback {
+                label { input type="checkbox" name="block_loop" checked[media.repeat];(t("Loop")) }
+                label { input type="checkbox" name="block_muted" checked[media.muted];(t("Start muted")) }
+                label { input type="checkbox" name="block_autoplay" checked[media.autoplay];(t("Autoplay muted")) }
+            }
+        }
+    }
 }
 
 fn block_controls(block: &Block) -> Markup {
@@ -157,6 +222,7 @@ fn block_controls(block: &Block) -> Markup {
             input.alternative name="block_alt" value=(block.alt) placeholder=(t("Alternative text")) aria-label=(t("Alternative text"));
             button.pick-media type="button" data-do="pick" data-add=(t("Add media"))
                 data-replace=(t("Replace")) { (t("Add media")) }
+            (media_settings(block))
             div.media-preview data-earlier=(t("Move earlier")) data-later=(t("Move later"))
                 data-remove=(t("Remove from block")) data-replace=(t("Replace"))
                 data-caption=(t("Caption")) data-title=(t("Track title")) {}

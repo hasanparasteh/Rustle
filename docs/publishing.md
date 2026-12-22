@@ -85,8 +85,13 @@ supports direct `mailto:` and `tel:` links. Use **Replace** to change a file
 without losing the block's formatting. Gallery and playlist cards let you edit
 captions, reorder or remove items. Removing an item keeps the original in RustFS.
 Markdown mode stores the URLs separated by spaces and one caption per line.
-Collections above 32 items use the source fields. Give images alternative text before
-publishing. Wait for the upload to finish before saving.
+Collections above 32 items use the source fields.
+
+Open **Media settings** for the display width, aspect ratio and crop focus.
+These options leave the uploaded file intact. Video posters can come from the
+library. Videos support muted autoplay. Audio and video support repeat and
+muted playback. Previews in the editor require a click. Give images alternative
+text before publishing. Wait for the upload to finish before saving.
 The limit is 64 MiB per file. The adapter buffers each file in memory and supports
 single-range responses for playback. Links are public. Active document formats
 such as HTML and SVG are downloads.
@@ -121,7 +126,8 @@ Templates support `%%title%%`, `%%site%%`, `%%sep%%`, `%%excerpt%%`,
 `%%author%%` and `%%year%%`. For news, select NewsArticle, supply an RFC 3339
 publication timestamp and enable the news sitemap. Only articles from the
 previous two days qualify. The video sitemap needs a video block, a description
-and a cover or social image. JSON-LD covers site and publisher information,
+and a thumbnail. Rustle uses the video poster first and falls back to the
+entry's cover or social image. JSON-LD covers site and publisher information,
 breadcrumbs, articles, FAQs, how-to steps and eligible videos.
 
 Redirects accept one rule per line. An ending `*` captures the remaining path

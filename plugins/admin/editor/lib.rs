@@ -92,8 +92,15 @@ fn locked(block: &Element) -> bool {
     field::<HtmlInputElement>(block, "block_locked").checked()
 }
 
+fn appearance(block: &Element) -> Result {
+    for name in ["align", "style"] {
+        let control: HtmlSelectElement = field(block, &format!("block_{name}"));
+        block.set_attribute(&format!("data-{name}"), &control.value())?;
+    }
+    block.set_attribute("data-locked", if locked(block) { "true" } else { "false" })
+}
+
 fn sync(block: &Element) -> Result {
-    let align: HtmlSelectElement = field(block, "block_align");
     let label: HtmlInputElement = field(block, "block_label");
     let hint = match kind(block).value().as_str() {
         "quote" | "pullquote" => "data-cite",
@@ -127,12 +134,7 @@ fn sync(block: &Element) -> Result {
     }
     source.set_read_only(placeholder == "data-dynamic");
     block.set_attribute("data-kind", &ty)?;
-    block.set_attribute("data-align", &align.value())?;
-    block.set_attribute(
-        "data-style",
-        &field::<HtmlSelectElement>(block, "block_style").value(),
-    )?;
-    block.set_attribute("data-locked", if locked(block) { "true" } else { "false" })?;
+    appearance(block)?;
     rich::show(block);
     table::show(block)?;
     media::preview(block)?;
@@ -143,6 +145,7 @@ fn blank(block: &Element, ty: &str) -> Result<Element> {
     let new: Element = block.clone_node_with_deep(true)?.unchecked_into();
     new.remove_attribute("data-selected")?;
     list::set_group(&new, None)?;
+    block::Media::default().set_fields(&new);
     kind(&new).set_value(ty);
     text(&new).set_value("");
     for name in ["block_label", "block_url", "block_alt", "block_anchor"] {
@@ -152,6 +155,9 @@ fn blank(block: &Element, ty: &str) -> Result<Element> {
     field::<HtmlSelectElement>(&new, "block_style").set_value("");
     field::<HtmlInputElement>(&new, "block_locked").set_checked(false);
     if let Some(settings) = new.query_selector(".block-settings")? {
+        settings.remove_attribute("open")?;
+    }
+    if let Some(settings) = new.query_selector(".media-settings")? {
         settings.remove_attribute("open")?;
     }
     sync(&new)?;
@@ -280,7 +286,7 @@ fn action(name: &str, block: Element) -> Result {
             dialog("shortcuts").close();
             return Ok(());
         }
-        "library" | "pick" | "featured" | "link" | "seo_socialImage" | "seo_xImage" => {
+        "library" | "pick" | "poster" | "featured" | "link" | "seo_socialImage" | "seo_xImage" => {
             return media::library(name, &block);
         }
         "apply-link" => return media::apply_link(),
@@ -432,7 +438,10 @@ fn dispatch(event: Event) -> Result {
         "input" if target.has_attribute("data-caption") => {
             media::caption(&active(), target.unchecked_ref())?
         }
-        "change" if target.has_attribute("data-column") || target.has_attribute("data-caption") => {
+        "input" if target.get_attribute("name").as_deref() == Some("block_width") => {
+            if let Some(block) = unit {
+                media::refresh(&block)?;
+            }
         }
         "input" if target.closest(".rich")?.is_some() => {
             if let Some(block) = unit {
@@ -464,9 +473,17 @@ fn dispatch(event: Event) -> Result {
         "change" if matches!(target.id().as_str(), "upload" | "choose-upload") => {
             media::upload(target.unchecked_into())
         }
-        "change" => {
+        "change" if target.has_attribute("name") => {
             if let Some(block) = unit {
-                sync(&block)?;
+                match target.get_attribute("name").as_deref() {
+                    Some("block") => sync(&block)?,
+                    Some("block_align" | "block_style" | "block_locked") => appearance(&block)?,
+                    Some("block_url") => media::preview(&block)?,
+                    Some("block_text") if media::multiple(&block) => media::preview(&block)?,
+                    Some("block_alt") => media::refresh(&block)?,
+                    _ if target.closest(".media-settings")?.is_some() => media::refresh(&block)?,
+                    _ => {}
+                }
                 outline()?;
             }
         }

@@ -151,7 +151,17 @@ impl Block {
         self.heading().then(|| format!("heading-{}", index + 1))
     }
 
+    fn image(&self, src: &str) -> Html {
+        let media = &self.media;
+        html! {
+            img loading="lazy" src=(src) alt=(self.alt) width=[media.width]
+                data-ratio=[(!media.ratio.is_empty()).then_some(&media.ratio)]
+                data-position=[(!media.position.is_empty()).then_some(&media.position)];
+        }
+    }
+
     fn render(&self, index: usize) -> Html {
+        let media = &self.media;
         let dest = safe_link(&self.url).then_some(self.url.as_str());
         let value = inline(&self.text);
         let class = match self.align.as_str() {
@@ -230,7 +240,7 @@ impl Block {
                     "progress"=>progress value=(self.text.trim().parse::<u8>().unwrap_or(0).min(100)) max="100" {(self.text)},
                     "rating"=>meter value=(self.text.trim().parse::<u8>().unwrap_or(0).min(5)) min="0" max="5" {(self.text)},
                     "media-text"=>div.media-text{
-                        @if let Some(src)=dest{img loading="lazy" src=(src) alt=(self.alt);}
+                        @if let Some(src)=dest{(self.image(src))}
                         div{(value)}
                     },
                     "rule"=>hr;,
@@ -253,8 +263,8 @@ impl Block {
                     },
                     "image"|"cover"=>@if let Some(src)=dest{
                         figure class=(self.kind) {
-                            @if safe_link(&self.label){a href=(self.label){img loading="lazy" src=(src) alt=(self.alt);}}
-                            @else{img loading="lazy" src=(src) alt=(self.alt);}
+                            @if safe_link(&self.label){a href=(self.label){(self.image(src))}}
+                            @else{(self.image(src))}
                             figcaption{ (value) }
                         }
                     },
@@ -263,16 +273,26 @@ impl Block {
                         @for (src,caption) in self.url.split_whitespace().zip(captions) {
                             @if safe_link(src) {
                                 figure {
-                                    img loading="lazy" src=(src) alt=(self.alt);
+                                    (self.image(src))
                                     @if !caption.is_empty() { figcaption{(inline(caption))} }
                                 }
                             }
                         }
                     },
                     "video"=>@if let Some(src)=dest {
-                        figure{video controls playsinline preload="metadata" src=(src){} figcaption{(value)}}
+                        figure{
+                            video controls playsinline preload="metadata" src=(src)
+                                width=[media.width] poster=[safe_link(&media.poster).then_some(&media.poster)]
+                                data-ratio=[(!media.ratio.is_empty()).then_some(&media.ratio)]
+                                data-position=[(!media.position.is_empty()).then_some(&media.position)]
+                                loop[media.repeat] muted[media.muted || media.autoplay] autoplay[media.autoplay] {}
+                            figcaption{(value)}
+                        }
                     },
-                    "audio"=>@if let Some(src)=dest {audio controls preload="metadata" src=(src){} (value)},
+                    "audio"=>@if let Some(src)=dest {
+                        audio controls preload="metadata" src=(src) loop[media.repeat] muted[media.muted] {}
+                        (value)
+                    },
                     "embed"=>@if let Some(url)=dest{
                         @if let Some(player)=embed(url){
                             iframe loading="lazy" title=(self.text) src=(player) allowfullscreen

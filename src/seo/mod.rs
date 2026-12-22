@@ -71,6 +71,19 @@ pub struct Metadata {
 }
 
 impl Metadata {
+    pub fn video_urls(&self, base: &str, block: &content::Block) -> Option<(String, String)> {
+        if block.kind != "video" {
+            return None;
+        }
+        let video = absolute(base, &block.url);
+        let poster = absolute(base, &block.media.poster);
+        let image = first(&[&poster, &self.image]);
+        if video.is_empty() || image.is_empty() {
+            return None;
+        }
+        Some((video, image.to_owned()))
+    }
+
     pub fn new(site: &Value, base: &str, path: &str, entry: &Entry) -> Self {
         let fields = &entry.content.fields;
         let seo = fields.get("seo").unwrap_or(&Value::Null);
@@ -212,9 +225,9 @@ impl Metadata {
             let mut faq = Vec::new();
             let mut steps = Vec::new();
             for b in content::blocks(&entry.content).unwrap_or_default() {
-                if b.kind == "video" && !self.image.is_empty() && safe_link(&b.url) {
+                if let Some((video, thumbnail)) = self.video_urls(base, &b) {
                     graph.push(json!({"@type":"VideoObject","name":self.title,"description":self.description,
-                        "contentUrl":absolute(base,&b.url),"thumbnailUrl":self.image,
+                        "contentUrl":video,"thumbnailUrl":thumbnail,
                         "uploadDate":first(&[value(seo,"published"),&modified])}));
                 }
                 if b.label.is_empty() || b.text.is_empty() {

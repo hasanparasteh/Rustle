@@ -1,6 +1,73 @@
 use super::*;
+use block::Media;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{File, FileList, FormData, Headers, Range, RequestInit, Response};
+
+impl Media {
+    pub fn read(block: &Element) -> Self {
+        let input = |name| field::<HtmlInputElement>(block, name);
+        Self {
+            width: input("block_width").value().parse().ok(),
+            ratio: field::<HtmlSelectElement>(block, "block_ratio").value(),
+            position: field::<HtmlSelectElement>(block, "block_position").value(),
+            poster: input("block_poster").value(),
+            repeat: input("block_loop").checked(),
+            muted: input("block_muted").checked(),
+            autoplay: input("block_autoplay").checked(),
+        }
+    }
+
+    pub fn set_fields(&self, block: &Element) {
+        let input = |name| field::<HtmlInputElement>(block, name);
+        input("block_width").set_value(&self.width.map(|n| n.to_string()).unwrap_or_default());
+        field::<HtmlSelectElement>(block, "block_ratio").set_value(&self.ratio);
+        field::<HtmlSelectElement>(block, "block_position").set_value(&self.position);
+        input("block_poster").set_value(&self.poster);
+        input("block_loop").set_checked(self.repeat);
+        input("block_muted").set_checked(self.muted);
+        input("block_autoplay").set_checked(self.autoplay);
+    }
+}
+
+// Adjust the live elements. Replacing a card on blur would discard the
+// caption input just as the writer is moving focus to it.
+pub fn refresh(block: &Element) -> Result {
+    let settings = Media::read(block);
+    let alt = field::<HtmlInputElement>(block, "block_alt").value();
+    let nodes = block.query_selector_all(".media-preview :is(img, video, audio)")?;
+    for index in 0..nodes.length() {
+        let element: Element = nodes.item(index).unwrap().unchecked_into();
+        let tag = element.local_name();
+        if tag != "audio" {
+            if let Some(width) = settings.width {
+                element.set_attribute("width", &width.to_string())?;
+            } else {
+                element.remove_attribute("width")?;
+            }
+            element.set_attribute("data-ratio", &settings.ratio)?;
+            element.set_attribute("data-position", &settings.position)?;
+        }
+        if tag == "img" {
+            element.set_attribute("alt", &alt)?;
+            continue;
+        }
+        if tag == "video" {
+            if inline::safe_link(&settings.poster) {
+                element.set_attribute("poster", &settings.poster)?;
+            } else {
+                element.remove_attribute("poster")?;
+            }
+        }
+        // Only the published player can start automatically.
+        let muted = settings.muted || (tag == "video" && settings.autoplay);
+        element.toggle_attribute_with_force("loop", settings.repeat)?;
+        element.toggle_attribute_with_force("muted", muted)?;
+        element
+            .unchecked_ref::<web_sys::HtmlMediaElement>()
+            .set_muted(muted);
+    }
+    Ok(())
+}
 
 enum LinkSelection {
     Visual(Element, Range),
@@ -124,7 +191,7 @@ fn source(block: &Element) -> HtmlInputElement {
     field(block, "block_url")
 }
 
-fn multiple(block: &Element) -> bool {
+pub fn multiple(block: &Element) -> bool {
     matches!(kind(block).value().as_str(), "gallery" | "playlist")
 }
 
@@ -146,7 +213,7 @@ pub fn library(target: &str, block: &Element) -> Result {
     by_id("picker-status").set_text_content(None);
     let picker = dialog("library");
     let filter = match target {
-        "featured" | "seo_socialImage" | "seo_xImage" => "image",
+        "poster" | "featured" | "seo_socialImage" | "seo_xImage" => "image",
         "pick" | "replace" => media_kind(block),
         _ => "",
     };
@@ -267,6 +334,12 @@ fn choose(ty: &str, url: &str, name: &str) -> Result {
             return Err(message("data-mismatch").into());
         }
         match picker.get_attribute("data-target").as_deref() {
+            Some("poster") => {
+                history::checkpoint();
+                field::<HtmlInputElement>(&current, "block_poster").set_value(url);
+                picker.close();
+                return refresh(&current);
+            }
             Some("replace") => {
                 let index = slot(&picker)?;
                 picker.close();
@@ -469,12 +542,7 @@ pub fn preview(block: &Element) -> Result {
         }
         let media = document().create_element(tag)?;
         media.set_attribute("src", url)?;
-        if tag == "img" {
-            media.set_attribute(
-                "alt",
-                &field::<HtmlInputElement>(block, "block_alt").value(),
-            )?;
-        } else {
+        if tag != "img" {
             media.set_attribute("controls", "")?;
             media.set_attribute("preload", "metadata")?;
         }
@@ -505,5 +573,5 @@ pub fn preview(block: &Element) -> Result {
             break;
         }
     }
-    Ok(())
+    refresh(block)
 }
