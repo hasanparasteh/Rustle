@@ -99,7 +99,31 @@ export async function testAdmin(browser, api, site, token, root) {
   assert.equal(imported.status, 200);
   await p.goto(api + "/admin?view=edit&kind=pages&slug=imported");
   await p.waitForSelector("#editor[data-ready=true]");
-  assert.deepEqual(await p.locator(".rich").allInnerTexts(), body.split("\n\n"));
+  const importedText = p.locator(".rich");
+  assert.deepEqual(await importedText.allInnerTexts(), body.split("\n\n"));
+  await p.press("#title", "Enter");
+  await p.keyboard.press("Control+Alt+k");
+  await p.fill("#find-block", "headings");
+  await p.press("#find-block", "Enter");
+  assert.equal(await p.innerText("#block-total"), "2");
+  await p.click("#outline");
+  await importedText.last().evaluate(el => {
+    el.focus();
+    const selection = window.getSelection();
+    selection.selectAllChildren(el);
+    selection.collapseToStart();
+  });
+  await p.keyboard.press("Backspace");
+  assert.equal(await importedText.count(), 1);
+  await p.click("#undo");
+  await importedText.last().selectText();
+  await importedText.last().evaluate(el => {
+    const data = new DataTransfer();
+    data.setData("text/html", '<b>متن</b> <em>test</em> <a href="javascript:bad()">label</a>');
+    el.dispatchEvent(new ClipboardEvent("paste", {clipboardData:data, bubbles:true, cancelable:true}));
+  });
+  assert.equal(await p.locator("[name=block_text]").last().inputValue(), "**متن** *test* label");
+  await p.click("#undo");
   await p.click("button[value=save]");
   await p.waitForSelector("#rows");
   assert.equal((await (await fetch(api + "/pages/imported")).json()).body, body);

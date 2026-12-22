@@ -55,7 +55,7 @@ pub fn update(block: &Element) {
     text(block).set_value(&source);
 }
 
-fn markdown(node: &Node, out: &mut String) {
+pub(super) fn markdown(node: &Node, out: &mut String) {
     if node.node_type() == Node::TEXT_NODE {
         if let Some(value) = node.node_value() {
             out.extend(value.chars().filter(|&ch| ch != '\u{200b}'));
@@ -63,7 +63,23 @@ fn markdown(node: &Node, out: &mut String) {
         return;
     }
     let name = node.node_name();
+    let link = node
+        .dyn_ref::<Element>()
+        .filter(|_| name == "A")
+        .and_then(|a| a.get_attribute("href"))
+        .filter(|href| inline::safe_text_link(href));
     let (left, right) = match name.as_str() {
+        "SCRIPT" | "STYLE" | "IFRAME" | "SVG" | "MATH" | "OBJECT" | "TEMPLATE" | "NOSCRIPT" => {
+            return;
+        }
+        "P" | "DIV" | "BLOCKQUOTE" | "H1" | "H2" | "H3" | "H4" | "H5" | "H6"
+            if !out.trim_end().is_empty() =>
+        {
+            out.truncate(out.trim_end().len());
+            ("\n\n", "")
+        }
+        "LI" | "TR" if !out.is_empty() => ("\n", ""),
+        "TD" | "TH" if node.previous_sibling().is_some() => ("\t", ""),
         "STRONG" | "B" => ("**", "**"),
         "I" | "EM" => ("*", "*"),
         "DEL" | "S" | "STRIKE" => ("~~", "~~"),
@@ -72,7 +88,7 @@ fn markdown(node: &Node, out: &mut String) {
         "MARK" => ("<mark>", "</mark>"),
         "U" => ("<u>", "</u>"),
         "CODE" => ("\u{60}", "\u{60}"),
-        "A" => ("[", "]"),
+        "A" if link.is_some() => ("[", "]"),
         "BR" if node.next_sibling().is_some() || node.previous_sibling().is_some() => ("\n", ""),
         _ => ("", ""),
     };
@@ -98,11 +114,7 @@ fn markdown(node: &Node, out: &mut String) {
     out.push_str(left);
     out.push_str(value);
     out.push_str(right);
-    if name == "A" {
-        let href = node
-            .unchecked_ref::<Element>()
-            .get_attribute("href")
-            .unwrap_or_default();
+    if let Some(href) = link {
         out.push('(');
         out.push_str(&inline::destination(&href));
         out.push(')');
@@ -276,16 +288,20 @@ fn fully_marked(container: &Element, tag: &str) -> Result<bool> {
 }
 
 pub fn insert(block: &Element, value: &str) -> Result {
+    insert_node(block, document().create_text_node(value).into())
+}
+
+pub(super) fn insert_node(block: &Element, node: Node) -> Result {
     let (selection, range) = selected(block)?;
     history::checkpoint();
     range.delete_contents()?;
-    let node = document().create_text_node(value);
+    let end = node.last_child().unwrap_or_else(|| node.clone());
     range.insert_node(&node)?;
-    range.set_start_after(&node)?;
+    range.set_start_after(&end)?;
     range.collapse_with_to_start(true);
     restore(&selection, &range)?;
     update(block);
-    Ok(())
+    list::update(block)
 }
 
 pub fn split(block: &Element) -> Result {
@@ -296,6 +312,7 @@ pub fn split(block: &Element) -> Result {
     range.set_end(&view, view.child_nodes().length())?;
     let rest = range.extract_contents()?;
     let new = blank(block, "paragraph")?;
+    list::set_group(&new, list::group(block))?;
     let next = surface(&new);
     next.append_child(&rest)?;
     update(block);
@@ -306,4 +323,97 @@ pub fn split(block: &Element) -> Result {
     range.collapse_with_to_start(true);
     restore(&selection, &range)?;
     outline()
+}
+
+pub fn place(block: &Element, at_end: bool) -> Result {
+    focus(block)?;
+    if enabled(block) {
+        let selection = document().get_selection()?.ok_or("Missing selection")?;
+        selection.select_all_children(&surface(block))?;
+        if at_end {
+            selection.collapse_to_end()?;
+        } else {
+            selection.collapse_to_start()?;
+        }
+    } else if !text(block).hidden() {
+        let offset = if at_end { text(block).text_length() } else { 0 };
+        text(block).set_selection_range(offset, offset)?;
+    }
+    Ok(())
+}
+
+// The browser handles navigation within a contenteditable. Cross into
+// another block only when there is no text or line break left on that side.
+pub fn cross_boundary(block: &Element, key: &str) -> Result<bool> {
+    let (selection, caret) = selected(block)?;
+    if !caret.collapsed() {
+        return Ok(false);
+    }
+    let previous = matches!(key, "ArrowUp" | "Backspace");
+    let start = caret.start_container()?;
+    let offset = caret.start_offset()?;
+    if let Some(text) = start.dyn_ref::<web_sys::Text>()
+        && (previous && offset > 0 || !previous && offset < text.length())
+    {
+        return Ok(false);
+    }
+    let other = if previous {
+        block.previous_element_sibling()
+    } else {
+        block.next_element_sibling()
+    };
+    let Some(other) = other else { return Ok(false) };
+    let edge = document().create_range()?;
+    edge.select_node_contents(&surface(block))?;
+    if previous {
+        edge.set_end(&start, offset)?;
+    } else {
+        edge.set_start(&start, offset)?;
+    }
+    let rest = edge.clone_contents()?;
+    if rest
+        .text_content()
+        .is_some_and(|s| !s.trim_matches('\u{200b}').is_empty())
+        || rest.query_selector("br")?.is_some()
+    {
+        return Ok(false);
+    }
+    if matches!(key, "ArrowUp" | "ArrowDown") {
+        place(&other, previous)?;
+        return Ok(true);
+    }
+
+    let (left, right) = if previous {
+        (&other, block)
+    } else {
+        (block, &other)
+    };
+    if kind(left).value() != "paragraph"
+        || kind(right).value() != "paragraph"
+        || locked(left)
+        || locked(right)
+        || list::group(left) != list::group(right)
+        || !field::<HtmlInputElement>(right, "block_anchor")
+            .value()
+            .is_empty()
+    {
+        return Ok(false);
+    }
+    history::checkpoint();
+    let first = surface(left);
+    let second = surface(right);
+    // Keep typing at the join outside the inline styles on either side.
+    let join = document().create_text_node("\u{200b}");
+    first.append_child(&join)?;
+    while let Some(node) = second.first_child() {
+        first.append_child(&node)?;
+    }
+    right.remove();
+    update(left);
+    focus(left)?;
+    caret.set_start(&join, 1)?;
+    caret.collapse_with_to_start(true);
+    restore(&selection, &caret)?;
+    outline()?;
+    Ok(true)
 }

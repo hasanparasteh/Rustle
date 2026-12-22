@@ -342,33 +342,39 @@ fn editor(
                     }
                     div.workspace{
                         aside #blocks-list hidden {
-                            h3{(t("List view"))}
-                            div.tools{
-                                @for (id,icon,label) in [("up","↑","Move up"),("down","↓","Move down"),
-                                    ("duplicate","⧉","Duplicate"),("remove","×","Remove")]{
-                                    button type="button" data-batch=(id) aria-label=(t(label)) title=(t(label)){(icon)}
-                                }
+                            div.bar{
+                                h3 { (t("List view")) }
+                                button #headings type="button" aria-pressed="false" data-do="headings" { (t("Headings")) }
                             }
-                            label { (t("Layout"))
-                                select #group-layout {
-                                    @for (id,name) in [("group","Group"),("columns","Columns"),("grid","Grid"),("row","Row"),("stack","Stack")] {
-                                        option value=(id) {(t(name))}
+                            div #batch-tools {
+                                div.tools{
+                                    @for (id,icon,label) in [("up","↑","Move up"),("down","↓","Move down"),
+                                        ("duplicate","⧉","Duplicate"),("remove","×","Remove")]{
+                                        button type="button" data-batch=(id) aria-label=(t(label)) title=(t(label)){(icon)}
                                     }
                                 }
+                                label { (t("Layout"))
+                                    select #group-layout {
+                                        @for (id,name) in [("group","Group"),("columns","Columns"),("grid","Grid"),("row","Row"),("stack","Stack")] {
+                                            option value=(id) {(t(name))}
+                                        }
+                                    }
+                                }
+                                div.tools {
+                                    button type="button" data-batch="group" {(t("Group"))}
+                                    button type="button" data-batch="ungroup" {(t("Ungroup"))}
+                                }
+                                small #group-notice role="status" data-error=(t("Select at least two adjacent unlocked blocks.")){}
                             }
-                            div.tools {
-                                button type="button" data-batch="group" {(t("Group"))}
-                                button type="button" data-batch="ungroup" {(t("Ungroup"))}
-                            }
-                            small #group-notice role="status" data-error=(t("Select at least two adjacent unlocked blocks.")){}
-                            div #outline-items data-select=(t("Select block")){}
+                            div #outline-items data-select=(t("Select block")) data-empty=(t("No headings yet")) {}
+                            small #document-counts { span #word-total{} " " (t("words")) " · " span #block-total{} " " (t("blocks")) }
                         }
                         div.paper {
                             div #writing{
                                 textarea #title name="title" rows="1" placeholder=(t("Add title"))
                                     aria-label=(t("Title")) required dir="auto" readonly[!can_write]{ (content.title) }
                                 @if can_write {
-                                    div #blocks { @for block in &blocks { (block_controls(block)) } }
+                                    div #blocks data-max=(content::MAX_BLOCKS) { @for block in &blocks { (block_controls(block)) } }
                                     div.tools {
                                         button type="button" data-do="library" { (t("Media")) }
                                         label.file { (t("Upload")) input type="file" multiple id="upload"; }
@@ -458,7 +464,7 @@ fn editor(
                             button type="button" data-do="close" aria-label=(t("Close")) { "×" }
                         }
                         @for (label, keys) in [
-                            ("Add block","/"), ("Bold","Ctrl/⌘ B"), ("Italic","Ctrl/⌘ I"),
+                            ("Add block","/"), ("Commands","Ctrl/⌘ Alt K"), ("Bold","Ctrl/⌘ B"), ("Italic","Ctrl/⌘ I"),
                             ("Underline","Ctrl/⌘ U"), ("Link","Ctrl/⌘ K"), ("Unlink","Ctrl/⌘ ⇧ K"),
                             ("Heading","Ctrl/⌘ Alt 1–6"), ("Paragraph","Ctrl/⌘ Alt 0"),
                             ("Insert before","Ctrl/⌘ Alt T"), ("Insert after","Ctrl/⌘ Alt Y"),
@@ -475,10 +481,24 @@ fn editor(
                     }
                     dialog #inserter {
                         div.bar {
-                            h2 { (t("Add block")) }
+                            div.picker-tabs {
+                                button #show-blocks type="button" data-do="add" aria-pressed="true" { (t("Add block")) }
+                                button #show-commands type="button" data-do="commands" aria-pressed="false" { (t("Commands")) }
+                            }
                             button type="button" data-do="close" aria-label=(t("Close")) { "×" }
                         }
                         input type="search" id="find-block" placeholder=(t("Search")) aria-label=(t("Search"));
+                        div #commands.block-group hidden {
+                            @for (id,label) in [
+                                ("design","Block design"),("library","Media"),("before","Insert before"),
+                                ("after","Insert after"),("duplicate","Duplicate"),("copy-style","Copy styles"),
+                                ("paste-style","Paste styles"),("outline","List view"),("headings","Headings"),
+                                ("settings","Settings"),("source","Markdown mode"),("fullscreen","Fullscreen"),
+                                ("preview","Preview"),("shortcuts","Shortcuts")
+                            ]{
+                                button type="button" data-command=(id){ (t(label)) }
+                            }
+                        }
                         div #patterns {
                             (patterns)
                             h3{(t("Patterns"))}

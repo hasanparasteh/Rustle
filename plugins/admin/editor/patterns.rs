@@ -39,7 +39,10 @@ pub fn insert(name: &str) -> Result {
         return Ok(());
     };
     let mut cursor = active();
-    if rows.len() + units().len() > 500 {
+    let replace = !locked(&cursor)
+        && kind(&cursor).value() == "paragraph"
+        && text(&cursor).value().trim().is_empty();
+    if rows.len() > available_blocks() + usize::from(replace) {
         return Ok(());
     }
     // A pasted layout next to its original must remain independently editable.
@@ -54,11 +57,7 @@ pub fn insert(name: &str) -> Result {
     history::checkpoint();
     for (i, row) in rows.iter().enumerate() {
         let node = row.build(&cursor)?;
-        if i == 0
-            && !locked(&cursor)
-            && kind(&cursor).value() == "paragraph"
-            && text(&cursor).value().trim().is_empty()
-        {
+        if i == 0 && replace {
             cursor.replace_with_with_node_1(&node)?;
         } else {
             cursor.after_with_node_1(&node)?;

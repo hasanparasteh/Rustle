@@ -6,6 +6,7 @@ mod block;
 use block::Block;
 #[path = "../checks.rs"]
 mod checks;
+mod clipboard;
 mod design;
 mod history;
 mod insights;
@@ -63,6 +64,15 @@ fn units() -> Vec<Element> {
     let nodes = container.children();
     (0..nodes.length()).filter_map(|i| nodes.item(i)).collect()
 }
+fn available_blocks() -> usize {
+    let blocks = by_id("blocks");
+    let limit: usize = blocks
+        .get_attribute("data-max")
+        .and_then(|n| n.parse().ok())
+        .expect("block limit");
+    limit.saturating_sub(blocks.child_element_count() as usize)
+}
+
 fn active() -> Element {
     ACTIVE
         .with_borrow(Clone::clone)
@@ -211,24 +221,44 @@ fn pattern(name: &str) -> Result {
     outline()
 }
 
-fn show_picker() -> Result {
+fn picker_choices() -> Element {
+    if by_id("commands").has_attribute("hidden") {
+        by_id("choices")
+    } else {
+        by_id("commands")
+    }
+}
+
+fn show_picker(commands: bool) -> Result {
+    for (id, show) in [("commands", commands), ("choices", !commands)] {
+        by_id(id).toggle_attribute_with_force("hidden", !show)?;
+    }
+    by_id("show-blocks").set_attribute("aria-pressed", &(!commands).to_string())?;
+    by_id("show-commands").set_attribute("aria-pressed", &commands.to_string())?;
     let search: HtmlInputElement = by_id("find-block").unchecked_into();
     search.set_value("");
     filter_choices("")?;
     dialog("inserter").set_scroll_top(0);
-    dialog("inserter").show_modal()?;
+    let picker = dialog("inserter");
+    if !picker.open() {
+        picker.show_modal()?;
+    }
     search.focus()
 }
 
 fn filter_choices(query: &str) -> Result {
+    let panel = picker_choices();
     by_id("patterns")
         .unchecked_into::<HtmlElement>()
-        .set_hidden(!query.is_empty());
-    let choices = by_id("choices").query_selector_all("[data-insert]")?;
+        .set_hidden(!query.is_empty() || panel.id() == "commands");
+    let choices = panel.query_selector_all("button")?;
     for i in 0..choices.length() {
         let choice: HtmlElement = choices.item(i).unwrap().unchecked_into();
         let name = choice.text_content().unwrap_or_default().to_lowercase();
-        let id = choice.get_attribute("data-insert").unwrap_or_default();
+        let id = choice
+            .get_attribute("data-insert")
+            .or_else(|| choice.get_attribute("data-command"))
+            .unwrap_or_default();
         choice.set_hidden(!name.contains(query) && !id.contains(query));
     }
     Ok(())
@@ -244,7 +274,14 @@ fn format(block: &Element, action: &str) -> Result {
 
 fn action(name: &str, block: Element) -> Result {
     match name {
-        "add" => return show_picker(),
+        "add" => return show_picker(false),
+        "commands" => return show_picker(true),
+        "preview" => {
+            if let Some(button) = by_id("editor").query_selector("button[value=preview]")? {
+                button.unchecked_into::<HtmlElement>().click();
+            }
+            return Ok(());
+        }
         "suggest" => return insights::suggest(),
         "shortcuts" => return dialog("shortcuts").show_modal(),
         "design" => return design::open(&block),
@@ -298,9 +335,18 @@ fn action(name: &str, block: Element) -> Result {
         }
         "apply-link" => return media::apply_link(),
         "undo" | "redo" => return history::restore(name == "undo"),
-        "outline" => {
+        "headings" | "outline" => {
             let pane: HtmlElement = by_id("blocks-list").unchecked_into();
-            pane.set_hidden(!pane.hidden());
+            let button = by_id("headings");
+            if name == "headings" {
+                let show = pane.hidden()
+                    || button.get_attribute("aria-pressed").as_deref() != Some("true");
+                button.set_attribute("aria-pressed", &show.to_string())?;
+                by_id("batch-tools").toggle_attribute_with_force("hidden", show)?;
+                pane.set_hidden(false);
+            } else {
+                pane.set_hidden(!pane.hidden());
+            }
             return outline();
         }
         "up" | "down" | "remove" if locked(&block) => return Ok(()),
@@ -371,6 +417,9 @@ fn click(target: &Element) -> Result {
     } else if let Some(name) = target.get_attribute("data-pattern") {
         dialog("inserter").close();
         pattern(&name)?;
+    } else if let Some(name) = target.get_attribute("data-command") {
+        dialog("inserter").close();
+        action(&name, active())?;
     } else if let Some(ty) = target.get_attribute("data-insert") {
         dialog("inserter").close();
         insert(&ty)?;
@@ -415,6 +464,7 @@ fn dispatch(event: Event) -> Result {
                 if target.has_attribute("data-row") && target.is_instance_of::<HtmlInputElement>() {
                     table::select(&block, &target)?;
                 }
+                history::focus_control(&target, &block)?;
                 ACTIVE.set(Some(block))
             }
         }
@@ -436,14 +486,18 @@ fn dispatch(event: Event) -> Result {
                     {
                         rich::apply(&block, "link", Some(&value))?;
                     } else {
-                        rich::insert(&block, &value)?;
+                        clipboard::paste(&block, &data.get_data("text/html")?, &value)?;
                     }
                 }
             }
         }
-        "input" if target.has_attribute("data-column") => table::edit(&active(), "")?,
+        "input" if target.has_attribute("data-column") => {
+            table::edit(&active(), "")?;
+            list::update(&active())?;
+        }
         "input" if target.has_attribute("data-caption") => {
-            media::caption(&active(), target.unchecked_ref())?
+            media::caption(&active(), target.unchecked_ref())?;
+            list::update(&active())?;
         }
         "input" if target.get_attribute("name").as_deref() == Some("block_width") => {
             if let Some(block) = unit {
@@ -453,7 +507,11 @@ fn dispatch(event: Event) -> Result {
         "input" if target.closest(".rich")?.is_some() => {
             if let Some(block) = unit {
                 rich::update(&block);
+                list::update(&block)?;
             }
+        }
+        "input" if target.get_attribute("name").as_deref() == Some("block_text") => {
+            list::update(&active())?
         }
         "keydown" => shortcuts::keydown(event.unchecked_ref(), &target)?,
         "beforeinput" if unit.is_some() => history::before_edit(),
@@ -483,8 +541,12 @@ fn dispatch(event: Event) -> Result {
         }
         "change" if target.has_attribute("name") => {
             if let Some(block) = unit {
+                history::control_changed(&target, &block);
                 match target.get_attribute("name").as_deref() {
-                    Some("block") => sync(&block)?,
+                    Some("block") => {
+                        sync(&block)?;
+                        outline()?;
+                    }
                     Some("block_align" | "block_style" | "block_locked") => appearance(&block)?,
                     Some("block_url") => media::preview(&block)?,
                     Some("block_text") if media::multiple(&block) => media::preview(&block)?,
@@ -492,7 +554,6 @@ fn dispatch(event: Event) -> Result {
                     _ if target.closest(".media-settings")?.is_some() => media::refresh(&block)?,
                     _ => {}
                 }
-                outline()?;
             }
         }
         "dragstart" if target.has_attribute("draggable") => {

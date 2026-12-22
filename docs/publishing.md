@@ -33,6 +33,7 @@ it. The regular HTML form remains usable for simple edits.
 | Link selected text to a URL or uploaded file | Ctrl/⌘ + K |
 | Remove link | Ctrl/⌘ + Shift + K |
 | Add a block | Ctrl/⌘ + / |
+| Search editor commands | Ctrl/⌘ + Alt + K |
 | New paragraph or soft line break | Enter or Shift + Enter |
 | Undo or redo block edits | Ctrl/⌘ + Z or Shift + Ctrl/⌘ + Z |
 | Duplicate | Shift + Ctrl/⌘ + D |
@@ -49,7 +50,16 @@ it. The regular HTML form remains usable for simple edits.
 | Save | Ctrl/⌘ + S |
 
 Start a paragraph with `##`, `>`, `-`, `1.` or `[]` and press Space to turn it into
-a heading, quote, list or checklist. The block picker accepts arrow keys and Enter.
+a heading, quote, list or checklist. The block picker and **Commands** tab accept
+arrow keys and Enter. In list view, choose **Headings** to jump through a long
+document. Enter in the title moves to the first block. The up and down arrows
+cross block boundaries. Backspace and Delete join adjacent unlocked paragraphs
+in the same layout when the second paragraph has no anchor.
+
+Paste formatted text into an empty paragraph to import supported headings,
+paragraphs, quotes and lists as separate blocks. Pasting into an existing block
+keeps supported inline formatting. The editor discards source styles, scripts
+and external images. Paste an image file directly to upload it.
 
 Open **⋯ → Block design** to preview and combine colors, typography, spacing,
 borders, rounded corners and shadows. **Apply** commits the choices in one undo

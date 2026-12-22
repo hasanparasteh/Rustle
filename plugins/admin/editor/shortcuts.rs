@@ -20,6 +20,7 @@ pub fn keydown(key: &KeyboardEvent, target: &Element) -> Result {
     let global = match code.as_str() {
         "KeyS" if command => "save",
         "Slash" if command => "add",
+        "KeyK" if command && !shift && (alt || target.closest(".unit")?.is_none()) => "commands",
         "KeyH" if alt && (shift || key.ctrl_key()) => "shortcuts",
         "KeyO" if (shift && (command || alt)) || (alt && key.ctrl_key()) => "outline",
         "KeyM" if command && shift && alt => "source",
@@ -52,6 +53,16 @@ pub fn keydown(key: &KeyboardEvent, target: &Element) -> Result {
         key.prevent_default();
         return list::apply("remove");
     }
+    if target.id() == "title"
+        && name == "Enter"
+        && !shift
+        && !command
+        && !alt
+        && let Some(first) = by_id("blocks").first_element_child()
+    {
+        key.prevent_default();
+        return rich::place(&first, false);
+    }
     let Some(block) = target.closest(".unit")? else {
         return Ok(());
     };
@@ -81,6 +92,17 @@ pub fn keydown(key: &KeyboardEvent, target: &Element) -> Result {
         key.prevent_default();
         return table::edit(&block, "row");
     }
+    if visual
+        && !shift
+        && matches!(
+            name.as_str(),
+            "ArrowUp" | "ArrowDown" | "Backspace" | "Delete"
+        )
+        && rich::cross_boundary(&block, &name)?
+    {
+        key.prevent_default();
+        return Ok(());
+    }
     let editor = text(&block);
     if visual
         && name == " "
@@ -101,7 +123,7 @@ pub fn keydown(key: &KeyboardEvent, target: &Element) -> Result {
     }
     if name == "/" && editor.value().is_empty() {
         key.prevent_default();
-        return show_picker();
+        return show_picker(false);
     }
     if name == "Backspace"
         && editor.value().is_empty()
@@ -109,6 +131,9 @@ pub fn keydown(key: &KeyboardEvent, target: &Element) -> Result {
             .value()
             .is_empty()
         && field::<HtmlInputElement>(&block, "block_label")
+            .value()
+            .is_empty()
+        && field::<HtmlInputElement>(&block, "block_anchor")
             .value()
             .is_empty()
         && block.previous_element_sibling().is_some()
@@ -136,6 +161,7 @@ pub fn keydown(key: &KeyboardEvent, target: &Element) -> Result {
         let end = editor.selection_end()?.unwrap_or_default() as usize;
         let value = editor.value().encode_utf16().collect::<Vec<_>>();
         let new = blank(&block, "paragraph")?;
+        list::set_group(&new, list::group(&block))?;
         editor.set_value(&String::from_utf16_lossy(&value[..start]));
         text(&new).set_value(&String::from_utf16_lossy(&value[end..]));
         block.after_with_node_1(&new)?;
@@ -160,7 +186,7 @@ fn dialog_key(key: &KeyboardEvent, target: &Element) -> Result {
             }
             "find-block" => {
                 key.prevent_default();
-                if let Some(choice) = by_id("choices").query_selector("button:not([hidden])")? {
+                if let Some(choice) = picker_choices().query_selector("button:not([hidden])")? {
                     click(&choice)?;
                 }
             }
@@ -168,10 +194,12 @@ fn dialog_key(key: &KeyboardEvent, target: &Element) -> Result {
         }
     }
     if matches!(name.as_str(), "ArrowUp" | "ArrowDown")
-        && (target.id() == "find-block" || target.has_attribute("data-insert"))
+        && (target.id() == "find-block"
+            || target.has_attribute("data-insert")
+            || target.has_attribute("data-command"))
     {
         key.prevent_default();
-        let buttons = by_id("choices").query_selector_all("button:not([hidden])")?;
+        let buttons = picker_choices().query_selector_all("button:not([hidden])")?;
         let current =
             (0..buttons.length()).find(|&i| target.is_same_node(buttons.item(i).as_ref()));
         let index = if name == "ArrowDown" {

@@ -55,6 +55,7 @@ struct History {
     undo: Vec<Snapshot>,
     redo: Vec<Snapshot>,
     last_edit: f64,
+    control: Option<(Element, Block)>,
 }
 
 thread_local!(static HISTORY:RefCell<History>=RefCell::default());
@@ -64,15 +65,44 @@ fn snapshot() -> Snapshot {
 }
 
 pub fn checkpoint() {
+    record(snapshot());
+}
+
+fn record(rows: Snapshot) {
     autosave::changed();
     HISTORY.with_borrow_mut(|history| {
         if history.undo.len() >= 30 {
             history.undo.remove(0);
         }
-        history.undo.push(snapshot());
+        history.undo.push(rows);
         history.redo.clear();
         history.last_edit = 0.;
     })
+}
+
+// Selects and checkboxes have no beforeinput event. Keep just the focused
+// block until a real change, so opening a menu alone creates no undo step.
+pub fn focus_control(target: &Element, block: &Element) -> Result {
+    HISTORY.with_borrow_mut(|h| h.last_edit = 0.);
+    if target.matches("select[name], input[type=checkbox][name]")? {
+        HISTORY.with_borrow_mut(|h| h.control = Some((target.clone(), Block::read(block))));
+    }
+    Ok(())
+}
+
+pub fn control_changed(target: &Element, block: &Element) {
+    let saved = HISTORY.with_borrow_mut(|h| h.control.take());
+    if let Some((control, before)) = saved
+        && control == *target
+    {
+        let nodes = units();
+        if let Some(index) = nodes.iter().position(|node| node == block) {
+            let mut rows: Snapshot = nodes.iter().map(Block::read).collect();
+            rows[index] = before;
+            record(rows);
+        }
+        HISTORY.with_borrow_mut(|h| h.control = Some((target.clone(), Block::read(block))));
+    }
 }
 
 pub fn before_edit() {
@@ -86,6 +116,7 @@ pub fn before_edit() {
 pub fn restore(undo: bool) -> Result {
     let rows = HISTORY.with_borrow_mut(|history| {
         history.last_edit = 0.;
+        history.control = None;
         let rows = if undo {
             history.undo.pop()
         } else {

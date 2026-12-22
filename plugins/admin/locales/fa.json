@@ -463,6 +463,10 @@
     "Dashed": "خط‌چین",
     "Double": "دوتایی",
     "Soft": "نرم",
-    "Hard": "سخت"
+    "Hard": "سخت",
+    "Headings": "تیترها",
+    "Commands": "فرمان‌ها",
+    "No headings yet": "هنوز تیتری نیست",
+    "blocks": "بلوک"
   }
 }

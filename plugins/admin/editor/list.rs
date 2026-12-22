@@ -72,37 +72,92 @@ fn layout(rows: &[Element], remove: bool) -> Result {
 }
 
 pub fn outline() -> Result {
-    let pane: HtmlElement = by_id("blocks-list").unchecked_into();
-    if pane.hidden() {
+    if by_id("blocks-list").has_attribute("hidden") {
         return Ok(());
     }
+    let headings = by_id("batch-tools").has_attribute("hidden");
     let list = by_id("outline-items");
     list.set_text_content(None);
     let select = list.get_attribute("data-select").unwrap_or_default();
-    for (i, block) in units().iter().enumerate() {
+    let rows = units();
+    by_id("word-total").set_text_content(Some("0"));
+    by_id("block-total").set_text_content(Some(&rows.len().to_string()));
+    for (i, block) in rows.iter().enumerate() {
         let item = document().create_element("div")?;
         if let Some(group) = group(block) {
             item.set_attribute("data-layout", group.layout.name())?;
         }
-        let checkbox: HtmlInputElement = document().create_element("input")?.unchecked_into();
-        checkbox.set_type("checkbox");
-        checkbox.set_checked(block.has_attribute("data-selected"));
-        checkbox.set_attribute("data-select-index", &i.to_string())?;
-        checkbox.set_attribute("aria-label", &format!("{select} {}", i + 1))?;
+        let ty = kind(block).value();
+        if headings {
+            if !matches!(ty.as_str(), "h1" | "h2" | "h3" | "h4" | "h5" | "h6") {
+                item.set_attribute("hidden", "")?;
+            }
+        } else {
+            let checkbox: HtmlInputElement = document().create_element("input")?.unchecked_into();
+            checkbox.set_type("checkbox");
+            checkbox.set_checked(block.has_attribute("data-selected"));
+            checkbox.set_attribute("data-select-index", &i.to_string())?;
+            checkbox.set_attribute("aria-label", &format!("{select} {}", i + 1))?;
+            item.append_child(&checkbox)?;
+        }
         let button = document().create_element("button")?;
         button.set_attribute("type", "button")?;
         button.set_attribute("data-jump", &i.to_string())?;
-        let title = text(block).value();
-        let label = if title.is_empty() {
-            kind(block).value()
+        let prefix = if headings {
+            ty.to_uppercase()
         } else {
-            title
+            (i + 1).to_string()
         };
-        button.set_text_content(Some(&format!("{}  {}", i + 1, label)));
-        item.append_child(&checkbox)?;
+        button.set_attribute("data-prefix", &prefix)?;
         item.append_child(&button)?;
         list.append_child(&item)?;
+        block.set_attribute("data-index", &i.to_string())?;
+        update(block)?;
     }
+    Ok(())
+}
+
+// Keep the focused list item intact when the author edits a heading.
+pub fn update(block: &Element) -> Result {
+    if by_id("blocks-list").has_attribute("hidden") {
+        return Ok(());
+    }
+    let Some(index) = block
+        .get_attribute("data-index")
+        .and_then(|n| n.parse().ok())
+    else {
+        return Ok(());
+    };
+    let Some(button) = by_id("outline-items")
+        .children()
+        .item(index)
+        .and_then(|row| row.last_element_child())
+    else {
+        return Ok(());
+    };
+    let title = if rich::enabled(block) {
+        rich::surface(block).inner_text()
+    } else {
+        text(block).value()
+    };
+    let words = title.split_whitespace().count();
+    let total = by_id("word-total");
+    let number = |value: Option<String>| {
+        value
+            .and_then(|s| s.parse::<usize>().ok())
+            .unwrap_or_default()
+    };
+    let previous = number(button.get_attribute("data-words"));
+    let count = number(total.text_content()).saturating_sub(previous) + words;
+    total.set_text_content(Some(&count.to_string()));
+    button.set_attribute("data-words", &words.to_string())?;
+    let prefix = button.get_attribute("data-prefix").unwrap_or_default();
+    let label = if title.trim().is_empty() {
+        kind(block).value()
+    } else {
+        title
+    };
+    button.set_text_content(Some(&format!("{prefix}  {label}")));
     Ok(())
 }
 

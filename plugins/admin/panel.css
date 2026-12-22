@@ -357,3 +357,10 @@ dialog::backdrop{backdrop-filter:blur(4px)}
 #design .bar:first-child{margin-bottom:20px}
 .unit .block-body[data-design*="weight-"] .rich{font-weight:inherit}
 .unit .block-body[data-design*="tracking-"] .rich{letter-spacing:inherit}
+.picker-tabs{display:flex;gap:6px}
+.picker-tabs button:not([aria-pressed=true]),#headings:not([aria-pressed=true]){background:none;border-color:transparent;box-shadow:none;color:var(--soft)}
+#commands button{white-space:normal;text-align:start;justify-content:flex-start}
+#blocks-list .bar h3{margin:0}
+#blocks-list #headings{width:auto;padding:6px;font-size:12px}
+#document-counts{margin-block:18px}
+#batch-tools[hidden]+#outline-items:not(:has(>div:not([hidden]))):after{content:attr(data-empty);display:block;color:var(--soft);margin-top:14px}
