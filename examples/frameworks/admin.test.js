@@ -237,6 +237,9 @@ export async function testAdmin(browser, api, site, token, root) {
     await p.fill("#find-media","license");
     await p.locator("#library-items button[data-name=LICENSE]").first().click();
     assert.match(await text.first().locator("a").getAttribute("href"), /^\/media\//);
+    await p.locator("#inspector").getByText("Featured image", {exact:true}).click();
+    await p.click("[data-do=featured]");
+    await p.locator('#library-items button[data-name="preview.png"]').first().click();
   }
   await checkBlockTools(p);
   await p.click("#seo-inspector>summary");
@@ -269,6 +272,14 @@ export async function testAdmin(browser, api, site, token, root) {
   }
   await p.click("a.row");
   await ready();
+  if (process.env.RUSTLE_S3_ENDPOINT) {
+    // The initial HTML must load private-bucket images through the panel origin.
+    assert.match(saved.fields.featured, /^\/media\//);
+    for (const id of ["social-preview", "x-preview"]) {
+      assert.equal(await p.locator(`#${id} img`).getAttribute("src"), saved.fields.featured);
+    }
+    assert.ok(published.includes(`property="og:image" content="${site}${saved.fields.featured}"`));
+  }
   await p.fill("#title","New headline");
   await p.click("button[value=save]");
   await p.click("a.row");

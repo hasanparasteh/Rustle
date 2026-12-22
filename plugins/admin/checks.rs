@@ -23,6 +23,13 @@ pub struct Review {
     pub ease: Option<i32>,
 }
 
+// RustFS links stay on the panel origin even when the public site runs elsewhere.
+pub fn preview_image(src: &str) -> Option<&str> {
+    let src = src.trim();
+    ((src.starts_with("/media/") || src.starts_with("https://")) && crate::inline::safe_link(src))
+        .then_some(src)
+}
+
 fn normalized(text: &str) -> String {
     text.to_lowercase()
         .split(|c: char| !c.is_alphanumeric() && c != '\u{200c}')

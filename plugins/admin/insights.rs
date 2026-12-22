@@ -125,6 +125,8 @@ pub async fn metadata(db: &Cms, entry: &Entry, editable: bool) -> Api<Markup> {
     let seo = content.fields.get("seo").unwrap_or(&Value::Null);
     let path = format!("/{}/{}", entry.kind, entry.slug);
     let meta = Metadata::new(&site, &base, &path, entry);
+    let image = seo::social_image(&site, entry);
+    let x_image = seo::first(&[value(seo, "xImage"), image]);
     let review = report(content, &entry.slug, &meta);
     let score = review.checks.iter().filter(|(_, ok)| *ok).count();
     let suggestions = if editable {
@@ -208,15 +210,13 @@ pub async fn metadata(db: &Cms, entry: &Entry, editable: bool) -> Api<Markup> {
                 }
                 div #social-preview{
                     small dir="ltr" { "Open Graph" }
-                    img loading="lazy" alt="" src=[(!meta.image.is_empty()).then_some(&meta.image)];
+                    img loading="lazy" alt="" src=[checks::preview_image(image)];
                     strong{(meta.social_title)}
                     p{(meta.social_description)}
                 }
-                @let x_image = seo::absolute(&base,value(seo,"xImage"));
-                @let x_image = seo::first(&[&x_image,&meta.image]);
                 div #x-preview{
                     small dir="ltr" { "X" }
-                    img loading="lazy" alt="" src=[(!x_image.is_empty()).then_some(x_image)];
+                    img loading="lazy" alt="" src=[checks::preview_image(x_image)];
                     strong{(seo::first(&[value(seo,"xTitle"),&meta.social_title]))}
                     p{(seo::first(&[value(seo,"xDescription"),&meta.social_description]))}
                 }

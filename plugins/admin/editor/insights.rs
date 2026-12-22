@@ -38,7 +38,7 @@ fn display(selector: &str, value: &str) -> Result {
 
 fn show_image(selector: &str, src: &str) -> Result {
     if let Some(node) = document().query_selector(selector)? {
-        if inline::safe_link(src) && (src.starts_with("/media/") || src.starts_with("https://")) {
+        if let Some(src) = checks::preview_image(src) {
             if node.get_attribute("src").as_deref() != Some(src) {
                 node.set_attribute("src", src)?;
             }

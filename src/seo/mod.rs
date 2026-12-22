@@ -16,6 +16,13 @@ pub fn first<'a>(options: &[&'a str]) -> &'a str {
         .unwrap_or_default()
 }
 
+pub fn social_image<'a>(site: &'a Value, entry: &'a Entry) -> &'a str {
+    let fields = &entry.content.fields;
+    let seo = fields.get("seo").unwrap_or(&Value::Null);
+    let featured = fields.get("featured").and_then(Value::as_str).unwrap_or("");
+    first(&[value(seo, "socialImage"), featured, value(site, "image")])
+}
+
 pub fn site_name(site: &Value) -> &str {
     first(&[value(site, "siteName"), "Rustle"])
 }
@@ -120,7 +127,6 @@ impl Metadata {
             templates::DEFAULT_DESCRIPTION,
         ]));
         let canonical = absolute(base, value(seo, "canonical"));
-        let featured = fields.get("featured").and_then(Value::as_str).unwrap_or("");
         Self {
             canonical: if canonical.is_empty() {
                 absolute(base, path)
@@ -129,10 +135,7 @@ impl Metadata {
             },
             social_title: first(&[value(seo, "socialTitle"), &title]).to_owned(),
             social_description: first(&[value(seo, "socialDescription"), &description]).to_owned(),
-            image: absolute(
-                base,
-                first(&[value(seo, "socialImage"), featured, value(site, "image")]),
-            ),
+            image: absolute(base, social_image(site, entry)),
             title,
             description,
             author: author.to_owned(),
