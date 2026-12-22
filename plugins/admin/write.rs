@@ -14,7 +14,7 @@ pub(super) fn parse(values: Vec<(String, String)>) -> Api<(Fields, Vec<Block>)> 
     for (name, value) in values {
         let value = value.replace("\r\n", "\n");
         if name == "block" {
-            if blocks.len() >= 500 || !content::known(&value) {
+            if blocks.len() >= content::MAX_BLOCKS || !content::known(&value) {
                 return Err(BAD);
             }
             blocks.push(Block {
@@ -188,11 +188,17 @@ fn editor(
     let content = &entry.content;
     let can_write = user.role.allows(Permission::Write);
     let blocks = content::blocks(content).unwrap_or_else(|| {
-        vec![Block {
-            kind: "paragraph".into(),
-            text: content.body.clone(),
-            ..Default::default()
-        }]
+        // Imported API entries store blank lines between paragraphs. Preserve
+        // their exact text and keep the last block intact for very large imports.
+        content
+            .body
+            .splitn(content::MAX_BLOCKS, "\n\n")
+            .map(|text| Block {
+                kind: "paragraph".into(),
+                text: text.to_owned(),
+                ..Default::default()
+            })
+            .collect()
     });
     let mut fields = content.fields.clone();
     for key in ["blocks", "words", "excerpt", "featured", "alt", "seo"] {

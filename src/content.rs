@@ -107,6 +107,9 @@ pub fn known(kind: &str) -> bool {
         .any(|(_, group)| group.iter().any(|(id, _)| *id == kind))
 }
 
+#[cfg(feature = "admin")]
+pub const MAX_BLOCKS: usize = 500;
+
 pub fn text(blocks: &[Block]) -> String {
     blocks
         .iter()
@@ -322,7 +325,17 @@ pub async fn render(
     settings: Option<&serde_json::Value>,
 ) -> Result<Html, crate::application::Error> {
     let Some(blocks) = blocks(content) else {
-        return Ok(html! {(content.body)});
+        // A body supplied through the API is plain text until a writer saves blocks.
+        return Ok(html! {
+            @for paragraph in content.body.split("\n\n") {
+                p dir="auto" {
+                    @for (i,line) in paragraph.split('\n').enumerate() {
+                        @if i != 0 { br; }
+                        (line)
+                    }
+                }
+            }
+        });
     };
     let saved;
     let site = if let Some(site) = settings {

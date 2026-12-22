@@ -59,6 +59,9 @@ with TemporaryDirectory() as folder:
         assert "Latest posts" in get("/", cache="miss")
         get("/", cache="hit")
         content = dict(title="Story", body="A story", published=True)
+        put("/pages/imported",dict(content,body="Start\nNext\n\nسلام <script>x()</script>"))
+        imported=get("/pages/imported")
+        assert 'Start<br>Next</p><p dir="auto">سلام &lt;script&gt;' in imported
         put("/posts/entry", content)
         put("/pages/start", content)
         put("/posts/private", dict(content, published=False, title="Private"))

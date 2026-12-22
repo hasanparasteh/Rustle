@@ -74,6 +74,21 @@ export async function testAdmin(browser, api, site, token, root) {
   await p.click("[value=setup]");
   await p.waitForSelector("#rows");
 
+  // API entries without block metadata must survive a round trip through the editor.
+  const body = "نوشته 🙂\nSecond line\n\nAnother paragraph";
+  const imported = await fetch(api + "/admin/pages/imported", {
+    method: "PUT",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({ title: "Imported", body, published: true }),
+  });
+  assert.equal(imported.status, 200);
+  await p.goto(api + "/admin?view=edit&kind=pages&slug=imported");
+  await p.waitForSelector("#editor[data-ready=true]");
+  assert.deepEqual(await p.locator(".rich").allInnerTexts(), body.split("\n\n"));
+  await p.click("button[value=save]");
+  await p.waitForSelector("#rows");
+  assert.equal((await (await fetch(api + "/pages/imported")).json()).body, body);
+
   const open = view => p.click(`a[href$="view=${view}"]`);
   await open("users");
   await p.fill("[name=username]", "search");

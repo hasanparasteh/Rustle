@@ -30,8 +30,24 @@ pub fn destination(url: &str) -> String {
 }
 
 pub fn render(text: &str) -> String {
+    let mut result = String::new();
+    for (index, paragraph) in text.split("\n\n").enumerate() {
+        if index != 0 {
+            result.push_str("<br><br>");
+        }
+        render_paragraph(paragraph, &mut result);
+    }
+    result
+}
+
+fn render_paragraph(text: &str, result: &mut String) {
+    // Preserve blank lines in pasted text. The Markdown parser strips them.
+    let body = text.trim_matches('\n');
+    if text.starts_with('\n') {
+        result.push_str("<br>");
+    }
     let parser = Parser::new_ext(
-        text,
+        body,
         Options::ENABLE_STRIKETHROUGH | Options::ENABLE_SUPERSCRIPT | Options::ENABLE_SUBSCRIPT,
     );
     let events = parser.filter_map(|event| match event {
@@ -59,7 +75,7 @@ pub fn render(text: &str) -> String {
             }))
         }
         Event::Start(Tag::Image { .. }) | Event::End(TagEnd::Image) => None,
-        Event::SoftBreak => Some(Event::HardBreak),
+        Event::SoftBreak | Event::HardBreak => Some(Event::InlineHtml("<br>".into())),
         Event::Start(
             Tag::Strong | Tag::Emphasis | Tag::Strikethrough | Tag::Subscript | Tag::Superscript,
         )
@@ -72,11 +88,20 @@ pub fn render(text: &str) -> String {
             | TagEnd::Link,
         )
         | Event::Text(_)
-        | Event::Code(_)
-        | Event::HardBreak => Some(event),
+        | Event::Code(_) => Some(event),
         _ => None,
     });
-    let mut result = String::new();
-    pulldown_cmark::html::push_html(&mut result, events);
-    result
+    pulldown_cmark::html::push_html(result, events);
+    if !body.is_empty() && text.ends_with('\n') {
+        result.push_str("<br>");
+    }
+}
+
+#[test]
+fn renders_line_breaks_once() {
+    assert_eq!(render("a\nb\n\nc"), "a<br>b<br><br>c");
+    assert_eq!(
+        render("\n**نام**\n\n\n🙂\n"),
+        "<br><strong>نام</strong><br><br><br>🙂<br>"
+    );
 }
