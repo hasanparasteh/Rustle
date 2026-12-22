@@ -1,5 +1,5 @@
 use super::*;
-use crate::content::{self, Block, TYPES};
+use crate::content::{self, Block, GROUPS};
 use crate::domain::{Entry, validate_kind};
 #[path = "patterns.rs"]
 mod patterns;
@@ -14,7 +14,7 @@ pub(super) fn parse(values: Vec<(String, String)>) -> Api<(Fields, Vec<Block>)> 
     for (name, value) in values {
         let value = value.replace("\r\n", "\n");
         if name == "block" {
-            if blocks.len() >= 500 || !TYPES.iter().any(|(id, _)| *id == value) {
+            if blocks.len() >= 500 || !content::known(&value) {
                 return Err(BAD);
             }
             blocks.push(Block {
@@ -78,7 +78,14 @@ pub(super) async fn edit(db: &Cms, v: &View, user: &User) -> Api<Response> {
     } else {
         html! {}
     };
-    Ok(editor(&entry, user, versions, metadata, patterns))
+    let proof = if user.role.allows(Permission::Write) {
+        html! {}
+    } else {
+        content::render(db, &entry.content, entry.updated, None)
+            .await
+            .map_err(api_error)?
+    };
+    Ok(editor(&entry, user, versions, metadata, patterns, proof))
 }
 
 fn block_controls(block: &Block) -> Markup {
@@ -100,12 +107,19 @@ fn block_controls(block: &Block) -> Markup {
         ("remove", "×", "Remove"),
     ];
     html! {
-        div.unit data-kind=(block.kind) data-align=(block.align) {
+        div.unit data-kind=(block.kind) data-align=(block.align)
+            data-default=(t("Type / to choose a block")) data-field=(t("Field name"))
+            data-limit=(t("Number of entries (1–50)")) data-items=(t("One per line"))
+            data-pair=(t("Title | Content")) data-dynamic=(t("Shown in preview")) {
             div.toolbar role="toolbar" aria-label=(t("Block tools")) {
                 button type="button" draggable="true" title=(t("Drag")) { "⠿" }
                 select name="block" aria-label=(t("Block type")) {
-                    @for &(id,name) in TYPES {
-                        option value=(id) selected[id==block.kind]{ (t(name)) }
+                    @for &(category, group) in GROUPS {
+                        optgroup label=(t(category)) {
+                            @for &(id,name) in group {
+                                option value=(id) selected[id==block.kind]{ (t(name)) }
+                            }
+                        }
                     }
                 }
                 select name="block_align" aria-label=(t("Alignment")) {
@@ -160,6 +174,7 @@ fn editor(
     versions: Markup,
     metadata: Markup,
     patterns: Markup,
+    proof: Markup,
 ) -> Response {
     let content = &entry.content;
     let can_write = user.role.allows(Permission::Write);
@@ -241,7 +256,7 @@ fn editor(
                                 } @else {
                                     input type="hidden" name="featured" value=(field("featured"));
                                     textarea hidden name="excerpt" { (field("excerpt")) }
-                                    div #proof { (content::render(content)) }
+                                    div #proof { (proof) }
                                 }
                             }
                         }
@@ -322,8 +337,13 @@ fn editor(
                             }
                         }
                         div #choices {
-                            @for &(id,name) in TYPES{
-                                button type="button" data-insert=(id) { (t(name)) }
+                            @for &(category, group) in GROUPS {
+                                section.block-group {
+                                    h3 { (t(category)) }
+                                    @for &(id,name) in group {
+                                        button type="button" data-insert=(id) { (t(name)) }
+                                    }
+                                }
                             }
                         }
                     }
@@ -378,9 +398,8 @@ pub(super) async fn apply(
     validate_kind(kind).map_err(|_| BAD)?;
     let back = Redirect::to(&format!("/admin?view={kind}")).into_response();
     if action == "preview" && !user.role.allows(Permission::Write) {
-        return Ok(preview(
-            &db.original(kind, slug).await.map_err(api_error)?.content,
-        ));
+        let entry = db.original(kind, slug).await.map_err(api_error)?;
+        return preview(db, &entry.content, entry.updated).await;
     }
     let metadata = action == "metadata" && user.role.allows(Permission::Metadata);
     if !metadata && !user.role.allows(Permission::Write) {
@@ -421,7 +440,7 @@ pub(super) async fn apply(
     }
     let content = draft(&fields, &blocks, original.as_ref())?;
     match action {
-        "preview" => Ok(preview(&content)),
+        "preview" => preview(db, &content, crate::now()).await,
         "autosave" => {
             revisions::autosave(
                 db,
@@ -449,17 +468,20 @@ pub(super) async fn apply(
     }
 }
 
-fn preview(content: &Content) -> Response {
-    document(
+async fn preview(db: &Cms, content: &Content, updated: i64) -> Api<Response> {
+    let body = content::render(db, content, updated, None)
+        .await
+        .map_err(api_error)?;
+    Ok(document(
         "editor-preview",
         "Preview",
         html! {
             main.paper {
                 div #proof dir="auto" {
                     h1{ (content.title) }
-                    (content::render(content))
+                    (body)
                 }
             }
         },
-    )
+    ))
 }

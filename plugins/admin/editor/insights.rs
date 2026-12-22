@@ -79,7 +79,7 @@ fn update() -> Result {
     let mut article = Article::default();
     if let Some(proof) = document().get_element_by_id("proof") {
         body = proof.unchecked_ref::<HtmlElement>().inner_text();
-        let nodes = proof.query_selector_all("h2,h3,h4,h5,h6")?;
+        let nodes = proof.query_selector_all("h1,h2,h3,h4,h5,h6")?;
         for i in 0..nodes.length() {
             if let Some(text) = nodes.get(i).and_then(|node| node.text_content()) {
                 headings.push_str(&text);
@@ -105,7 +105,7 @@ fn update() -> Result {
         body.push_str(&value);
         let tag = kind(&block).value();
         match tag.as_str() {
-            "h2" | "h3" | "h4" | "h5" | "h6" => {
+            "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
                 headings.push_str(&value);
                 headings.push('\n');
             }

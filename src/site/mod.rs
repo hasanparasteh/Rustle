@@ -148,7 +148,9 @@ async fn page(
         list: &list,
         offset,
     };
-    let rendered = document.render(&source, &theme, &site.renderer).await?;
+    let rendered = document
+        .render(&db, &source, &theme, &site.renderer)
+        .await?;
     db.hooks.notify("site.after_render", kind, slug, None);
     Ok(site
         .cache

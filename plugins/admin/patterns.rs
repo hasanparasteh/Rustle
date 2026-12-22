@@ -49,9 +49,7 @@ pub(super) async fn change(db: &Cms, user: &User, fields: &Fields) -> Api<Respon
         if patterns.len() >= 20
             || patterns.contains_key(name)
             || !(1..=30).contains(&blocks.len())
-            || blocks
-                .iter()
-                .any(|b| !TYPES.iter().any(|(id, _)| *id == b.kind))
+            || blocks.iter().any(|b| !content::known(&b.kind))
         {
             return Err(BAD);
         }

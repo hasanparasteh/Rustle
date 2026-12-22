@@ -60,7 +60,7 @@ fn report(content: &Content, slug: &str, meta: &Metadata) -> Review {
     };
     for block in content::blocks(content).unwrap_or_default() {
         match block.kind.as_str() {
-            "h2" | "h3" | "h4" | "h5" | "h6" => {
+            "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
                 headings.push_str(&block.text);
                 headings.push('\n');
             }

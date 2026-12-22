@@ -8,12 +8,12 @@ use tokio::net::TcpListener;
 #[cfg(feature = "admin")]
 #[path = "../plugins/admin/mod.rs"]
 mod admin;
-#[cfg(feature = "render")]
+#[cfg(any(feature = "admin", feature = "site"))]
 mod content;
 #[cfg(feature = "plugins")]
 mod extensions;
 mod http;
-#[cfg(feature = "render")]
+#[cfg(any(feature = "admin", feature = "site"))]
 mod inline;
 #[cfg(feature = "media")]
 mod media;

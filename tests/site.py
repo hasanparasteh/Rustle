@@ -115,6 +115,21 @@ with TemporaryDirectory() as folder:
             body = get(path)
             ET.fromstring(body)
             assert match in body
+        widgets = [
+            {"type":"site-title"}, {"type":"latest-posts","text":"10"},
+            {"type":"page-list","text":"10"}, {"type":"custom-field","text":"weather"},
+            {"type":"tabs","text":"One|A\nTwo|B"},
+            {"type":"accordion","text":"Question|Answer"},
+            {"type":"playlist","url":"/first.ogg /second.wav","text":"First\nSecond"}
+        ]
+        widget_body = "\n\n".join(b.get("text","") for b in widgets)
+        put("/pages/widgets", dict(content,body=widget_body,
+            fields={"weather":"<b>Clear</b>", "blocks": widgets}))
+        output = get("/pages/widgets")
+        assert "Private" not in output and "/posts/private" not in output
+        assert "/posts/entry" in output and "/pages/start" in output
+        assert "&lt;b&gt;Clear&lt;/b&gt;" in output and "<b>Clear</b>" not in output
+        assert output.count("<audio ")==2 and "<details name=" in output and 'class="tabs"' in output
         put("/theme", {"name":"Asar"})
         assert "/paper.css" in get("/", cache="miss")
         assert "All pages" in get("/pages/start")

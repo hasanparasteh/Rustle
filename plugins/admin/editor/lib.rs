@@ -90,7 +90,32 @@ fn sync(block: &Element) -> Result {
         _ => "data-label",
     };
     label.set_placeholder(&label.get_attribute(hint).unwrap_or_default());
-    block.set_attribute("data-kind", &kind(block).value())?;
+    let ty = kind(block).value();
+    let placeholder = match ty.as_str() {
+        "latest-posts" | "page-list" => "data-limit",
+        "custom-field" => "data-field",
+        "definition" | "accordion" | "tabs" => "data-pair",
+        "list" | "ordered" | "checklist" | "navigation" | "footnotes" | "grid" | "stack"
+        | "row" | "social" | "playlist" | "buttons" => "data-items",
+        "site-title" | "site-logo" | "site-description" | "post-title" | "post-author"
+        | "post-excerpt" | "post-image" | "post-date" | "word-count" | "toc" | "rule"
+        | "page-break" | "spacer" => "data-dynamic",
+        _ => "data-default",
+    };
+    let source = text(block);
+    let hint = block.get_attribute(placeholder).unwrap_or_default();
+    if placeholder == "data-dynamic" {
+        let options = kind(block);
+        let name = options
+            .item(options.selected_index() as u32)
+            .and_then(|option| option.text_content())
+            .unwrap_or_default();
+        source.set_placeholder(&format!("{name} · {hint}"));
+    } else {
+        source.set_placeholder(&hint);
+    }
+    source.set_read_only(placeholder == "data-dynamic");
+    block.set_attribute("data-kind", &ty)?;
     block.set_attribute("data-align", &align.value())?;
     block.set_attribute(
         "data-style",
@@ -161,6 +186,7 @@ fn show_picker() -> Result {
     let search: HtmlInputElement = by_id("find-block").unchecked_into();
     search.set_value("");
     filter_choices("")?;
+    dialog("inserter").set_scroll_top(0);
     dialog("inserter").show_modal()?;
     search.focus()
 }
@@ -169,7 +195,7 @@ fn filter_choices(query: &str) -> Result {
     by_id("patterns")
         .unchecked_into::<HtmlElement>()
         .set_hidden(!query.is_empty());
-    let choices = by_id("choices").children();
+    let choices = by_id("choices").query_selector_all("[data-insert]")?;
     for i in 0..choices.length() {
         let choice: HtmlElement = choices.item(i).unwrap().unchecked_into();
         let name = choice.text_content().unwrap_or_default().to_lowercase();
@@ -419,7 +445,7 @@ fn keydown(key: &KeyboardEvent, target: &Element) -> Result {
         && !key.shift_key()
         && matches!(
             kind(&block).value().as_str(),
-            "paragraph" | "h2" | "h3" | "h4" | "h5" | "h6" | "quote"
+            "paragraph" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "quote"
         )
     {
         key.prevent_default();

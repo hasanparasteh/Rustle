@@ -21,6 +21,7 @@ pub fn show(block: &Element) {
         && matches!(
             kind(block).value().as_str(),
             "paragraph"
+                | "h1"
                 | "h2"
                 | "h3"
                 | "h4"

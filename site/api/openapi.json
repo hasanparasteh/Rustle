@@ -1324,16 +1324,85 @@
         "type": "object",
         "properties": {
           "type": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "paragraph",
+              "h1",
+              "h2",
+              "h3",
+              "h4",
+              "h5",
+              "h6",
+              "list",
+              "ordered",
+              "checklist",
+              "quote",
+              "pullquote",
+              "table",
+              "code",
+              "pre",
+              "verse",
+              "address",
+              "definition",
+              "footnotes",
+              "image",
+              "video",
+              "audio",
+              "file",
+              "gallery",
+              "playlist",
+              "cover",
+              "media-text",
+              "embed",
+              "columns",
+              "grid",
+              "group",
+              "row",
+              "stack",
+              "rule",
+              "spacer",
+              "page-break",
+              "more",
+              "button",
+              "buttons",
+              "social",
+              "navigation",
+              "toc",
+              "details",
+              "accordion",
+              "tabs",
+              "faq",
+              "howto",
+              "notice",
+              "callout",
+              "rating",
+              "progress",
+              "latest-posts",
+              "page-list",
+              "home-link",
+              "site-title",
+              "site-logo",
+              "site-description",
+              "post-title",
+              "post-author",
+              "post-excerpt",
+              "post-image",
+              "post-date",
+              "word-count",
+              "custom-field",
+              "feed-link"
+            ]
           },
           "text": {
-            "type": "string"
+            "type": "string",
+            "description": "Text or caption. Use one line per list item or track title. Separate table columns, tab titles and accordion panels with |."
           },
           "label": {
             "type": "string"
           },
           "url": {
-            "type": "string"
+            "type": "string",
+            "description": "A link or media URL. Separate gallery and playlist URLs with spaces."
           },
           "alt": {
             "type": "string"
@@ -1353,7 +1422,17 @@
             "type": "string"
           },
           "style": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "",
+              "large",
+              "small",
+              "accent",
+              "muted",
+              "boxed",
+              "outline",
+              "round"
+            ]
           },
           "locked": {
             "type": "boolean"

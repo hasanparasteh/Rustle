@@ -124,6 +124,7 @@ impl Document<'_> {
 
     pub async fn render(
         &self,
+        db: &Cms,
         source: &str,
         theme: &theme::Theme,
         renderer: &renderer::Renderer,
@@ -144,7 +145,10 @@ impl Document<'_> {
             .and_then(Value::as_str)
             .unwrap_or_default();
         let links = self.links();
-        let body = content::render(&entry.content).into_string();
+        let body = content::render(db, &entry.content, entry.updated, Some(settings))
+            .await
+            .map_err(api_error)?
+            .into_string();
         let document = if single {
             html! {
                 article {

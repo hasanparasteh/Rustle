@@ -30,3 +30,12 @@
 .rustle-blocks .cover{position:relative;display:grid;align-items:end;overflow:hidden}
 .rustle-blocks .cover img{display:block;width:100%;max-height:70vh;object-fit:cover}
 .rustle-blocks .cover figcaption{position:absolute;inset:auto 0 0;padding:2em 1.5em 1em;background:linear-gradient(transparent,#090914dc);color:white}
+.rustle-blocks .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:1em}
+.rustle-blocks .tabs{display:flex;flex-wrap:wrap;gap:.5em;position:relative}
+.rustle-blocks .tabs input{position:absolute;width:1px;height:1px;opacity:0}
+.rustle-blocks .tabs label{cursor:pointer;padding:.4em .8em;border-bottom:2px solid transparent}
+.rustle-blocks .tabs input:focus-visible+label{outline:2px solid}
+.rustle-blocks .tabs input:checked+label{border-color:currentColor}
+.rustle-blocks .tabs section{display:none;order:1;flex-basis:100%}
+.rustle-blocks .tabs input:checked+label+section{display:block}
+.rustle-blocks .playlist audio{display:block;margin-block:.6em}

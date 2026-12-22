@@ -4,55 +4,108 @@ use crate::domain::Content;
 use crate::inline::safe_link;
 use maud::{Html, html};
 mod block;
+mod widgets;
 pub use block::Block;
 
-pub const TYPES: &[(&str, &str)] = &[
-    ("paragraph", "Paragraph"),
-    ("h2", "Heading 2"),
-    ("h3", "Heading 3"),
-    ("h4", "Heading 4"),
-    ("quote", "Quote"),
-    ("list", "Bulleted list"),
-    ("ordered", "Numbered list"),
-    ("image", "Image"),
-    ("video", "Video"),
-    ("audio", "Audio"),
-    ("file", "File"),
-    ("gallery", "Gallery"),
-    ("cover", "Cover"),
-    ("code", "Code"),
-    ("rule", "Separator"),
-    ("button", "Button"),
-    ("table", "Table"),
-    ("spacer", "Spacer"),
-    ("details", "Details"),
-    ("faq", "Question"),
-    ("howto", "How-to step"),
-    ("verse", "Verse"),
-    ("columns", "Columns"),
-    ("pullquote", "Pullquote"),
-    ("embed", "Embed link"),
-    ("h5", "Heading 5"),
-    ("h6", "Heading 6"),
-    ("pre", "Preformatted"),
-    ("checklist", "Checklist"),
-    ("notice", "Notice"),
-    ("media-text", "Media & text"),
-    ("row", "Row"),
-    ("stack", "Stack"),
-    ("group", "Group"),
-    ("buttons", "Buttons"),
-    ("social", "Social links"),
-    ("toc", "Table of contents"),
-    ("footnotes", "Footnotes"),
-    ("page-break", "Page break"),
-    ("more", "Read more"),
-    ("address", "Address"),
-    ("definition", "Definition list"),
-    ("callout", "Callout"),
-    ("rating", "Rating"),
-    ("progress", "Progress"),
+pub type Group = (&'static str, &'static [(&'static str, &'static str)]);
+pub const GROUPS: &[Group] = &[
+    (
+        "Text",
+        &[
+            ("paragraph", "Paragraph"),
+            ("h1", "Heading 1"),
+            ("h2", "Heading 2"),
+            ("h3", "Heading 3"),
+            ("h4", "Heading 4"),
+            ("h5", "Heading 5"),
+            ("h6", "Heading 6"),
+            ("list", "Bulleted list"),
+            ("ordered", "Numbered list"),
+            ("checklist", "Checklist"),
+            ("quote", "Quote"),
+            ("pullquote", "Pullquote"),
+            ("table", "Table"),
+            ("code", "Code"),
+            ("pre", "Preformatted"),
+            ("verse", "Verse"),
+            ("address", "Address"),
+            ("definition", "Definition list"),
+            ("footnotes", "Footnotes"),
+        ],
+    ),
+    (
+        "Media",
+        &[
+            ("image", "Image"),
+            ("video", "Video"),
+            ("audio", "Audio"),
+            ("file", "File"),
+            ("gallery", "Gallery"),
+            ("playlist", "Audio playlist"),
+            ("cover", "Cover"),
+            ("media-text", "Media & text"),
+            ("embed", "Embed link"),
+        ],
+    ),
+    (
+        "Layout",
+        &[
+            ("columns", "Columns"),
+            ("grid", "Grid"),
+            ("group", "Group"),
+            ("row", "Row"),
+            ("stack", "Stack"),
+            ("rule", "Separator"),
+            ("spacer", "Spacer"),
+            ("page-break", "Page break"),
+            ("more", "Read more"),
+            ("button", "Button"),
+            ("buttons", "Buttons"),
+            ("social", "Social links"),
+            ("navigation", "Navigation"),
+            ("toc", "Table of contents"),
+        ],
+    ),
+    (
+        "Interactive",
+        &[
+            ("details", "Details"),
+            ("accordion", "Accordion"),
+            ("tabs", "Tabs"),
+            ("faq", "Question"),
+            ("howto", "How-to step"),
+            ("notice", "Notice"),
+            ("callout", "Callout"),
+            ("rating", "Rating"),
+            ("progress", "Progress"),
+        ],
+    ),
+    (
+        "Site",
+        &[
+            ("latest-posts", "Latest posts"),
+            ("page-list", "Page list"),
+            ("home-link", "Home link"),
+            ("site-title", "Site title"),
+            ("site-logo", "Site logo"),
+            ("site-description", "Site tagline"),
+            ("post-title", "Post title"),
+            ("post-author", "Author name"),
+            ("post-excerpt", "Post excerpt"),
+            ("post-image", "Featured image"),
+            ("post-date", "Post date"),
+            ("word-count", "Word count"),
+            ("custom-field", "Custom field"),
+            ("feed-link", "RSS link"),
+        ],
+    ),
 ];
+
+pub fn known(kind: &str) -> bool {
+    GROUPS
+        .iter()
+        .any(|(_, group)| group.iter().any(|(id, _)| *id == kind))
+}
 
 pub fn text(blocks: &[Block]) -> String {
     blocks
@@ -70,9 +123,7 @@ pub fn text(blocks: &[Block]) -> String {
 
 pub fn blocks(content: &Content) -> Option<Vec<Block>> {
     let blocks: Vec<Block> = serde_json::from_value(content.fields.get("blocks")?.clone()).ok()?;
-    let valid = blocks
-        .iter()
-        .all(|block| TYPES.iter().any(|(id, _)| block.kind == *id));
+    let valid = blocks.iter().all(|block| known(&block.kind));
     (valid && !blocks.is_empty() && text(&blocks) == content.body).then_some(blocks)
 }
 
@@ -82,7 +133,7 @@ fn inline(text: &str) -> Html {
 
 impl Block {
     fn heading(&self) -> bool {
-        matches!(self.kind.as_str(), "h2" | "h3" | "h4" | "h5" | "h6")
+        matches!(self.kind.as_str(), "h1" | "h2" | "h3" | "h4" | "h5" | "h6")
     }
 
     fn id(&self, index: usize) -> Option<String> {
@@ -117,6 +168,7 @@ impl Block {
         html! {
             div class=(format!("{class} {style}").trim()) id=[self.id(index)] dir="auto" {
                 @match self.kind.as_str(){
+                    "h1"=>h1{ (value) },
                     "h2"=>h2{ (value) },
                     "h3"=>h3{ (value) },
                     "h4"=>h4{ (value) },
@@ -128,8 +180,37 @@ impl Block {
                     "page-break"=>hr.page-break;,
                     "more"=>a.more href=(dest.unwrap_or("#")){(if self.text.is_empty(){"Read more"}else{&self.text})},
                     "group"=>section{h3{(self.label)} (value)},
-                    "stack"|"row"|"buttons"|"social"=>div class=(self.kind){
+                    "stack"|"row"|"buttons"|"social"|"grid"=>div class=(self.kind){
                         @for line in self.text.lines(){div{(inline(line))}}
+                    },
+                    "navigation"=>nav.row{
+                        @for line in self.text.lines(){ (inline(line)) }
+                    },
+                    "accordion"=>div.accordion {
+                        @for line in self.text.lines() {
+                            @if let Some((title,body))=line.split_once('|') {
+                                details name=(format!("accordion-{index}")) { summary{(title)} (inline(body)) }
+                            }
+                        }
+                    },
+                    "tabs"=>div.tabs {
+                        @for (i,line) in self.text.lines().filter_map(|s|s.split_once('|')).enumerate() {
+                            @let id=format!("tab-{index}-{i}");
+                            input id=(id) name=(format!("tabs-{index}")) type="radio" checked[i==0];
+                            label for=(id) { (line.0) }
+                            section { (inline(line.1)) }
+                        }
+                    },
+                    "playlist"=>ol.playlist {
+                        @let titles = self.text.split('\n').chain(std::iter::repeat(""));
+                        @for (src,title) in self.url.split_whitespace().zip(titles) {
+                            @if safe_link(src) {
+                                li {
+                                    span { (title) }
+                                    audio controls preload="none" src=(src) {}
+                                }
+                            }
+                        }
                     },
                     "footnotes"=>ol.footnotes{@for line in self.text.lines(){li{(inline(line))}}},
                     "checklist"=>ul.checklist{
@@ -228,21 +309,60 @@ fn embed(raw: &str) -> Option<String> {
     Some(format!("{base}{video}"))
 }
 
-pub fn render(content: &Content) -> Html {
-    match blocks(content) {
-        Some(blocks) => html! { div.rustle-blocks{
-            @for (i,block) in blocks.iter().enumerate(){
-                @if block.kind=="toc"{
-                    nav.toc{ol{
-                        @for (id,heading) in blocks.iter().enumerate().filter(|(_,b)|b.heading()){
-                            li{a href=(format!("#{}",heading.id(id).unwrap_or_default())){(heading.text)}}
+pub async fn render(
+    db: &crate::application::Cms,
+    content: &Content,
+    updated: i64,
+    settings: Option<&serde_json::Value>,
+) -> Result<Html, crate::application::Error> {
+    let Some(blocks) = blocks(content) else {
+        return Ok(html! {(content.body)});
+    };
+    let saved;
+    let site = if let Some(site) = settings {
+        site
+    } else {
+        saved = db.setting("seo").await?.unwrap_or_default();
+        &saved
+    };
+    let widgets = widgets::Widgets {
+        content,
+        updated,
+        site,
+        posts: widgets::list(db, &blocks, "latest-posts", "posts").await?,
+        pages: widgets::list(db, &blocks, "page-list", "pages").await?,
+    };
+    Ok(html! {
+        div.rustle-blocks {
+            @for (i, block) in blocks.iter().enumerate() {
+                @if block.kind == "toc" {
+                    nav.toc { ol {
+                        @for (id, heading) in blocks.iter().enumerate().filter(|(_, b)| b.heading()) {
+                            li { a href=(format!("#{}", heading.id(id).unwrap_or_default())) { (heading.text) } }
                         }
                     }}
-                }@else{(block.render(i))}
+                } @else if let Some(widget) = widgets.render(block) {
+                    (widget)
+                } @else {
+                    (block.render(i))
+                }
             }
-        }},
-        None => html! {(content.body)},
-    }
+        }
+    })
+}
+
+#[test]
+fn reference_lists_each_native_block() {
+    let spec: serde_json::Value =
+        serde_json::from_str(include_str!("../site/api/openapi.json")).unwrap();
+    let types = GROUPS
+        .iter()
+        .flat_map(|(_, group)| group.iter().map(|(id, _)| id))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        spec["components"]["schemas"]["Block"]["properties"]["type"]["enum"],
+        serde_json::json!(types)
+    );
 }
 
 #[test]

@@ -260,9 +260,11 @@ fn choose(ty: &str, url: &str, name: &str) -> Result {
     let empty = field::<HtmlInputElement>(&current, "block_url")
         .value()
         .is_empty();
-    let block = if (selected == ty && empty)
-        || (selected == "gallery" || matches!(selected.as_str(), "cover" | "media-text") && empty)
-            && ty == "image"
+    let append =
+        (selected == "gallery" && ty == "image") || (selected == "playlist" && ty == "audio");
+    let block = if append
+        || (selected == ty && empty)
+        || (matches!(selected.as_str(), "cover" | "media-text") && empty) && ty == "image"
     {
         history::checkpoint();
         current
@@ -270,7 +272,7 @@ fn choose(ty: &str, url: &str, name: &str) -> Result {
         insert(ty)?
     };
     let source: HtmlInputElement = field(&block, "block_url");
-    if selected == "gallery" && ty == "image" {
+    if append {
         source.set_value(format!("{} {url}", source.value()).trim());
     } else {
         source.set_value(url);
@@ -289,7 +291,7 @@ pub fn preview(block: &Element) -> Result {
     container.set_text_content(None);
     let tag = match kind(block).value().as_str() {
         "image" | "cover" | "gallery" | "media-text" => "img",
-        "audio" => "audio",
+        "audio" | "playlist" => "audio",
         "video" => "video",
         _ => return Ok(()),
     };
