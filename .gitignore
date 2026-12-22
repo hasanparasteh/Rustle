@@ -1,0 +1,6 @@
+/target
+/graphify-out/
+*.db
+*.db-*
+.env
+/themes/node_modules/
