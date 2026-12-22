@@ -17,7 +17,8 @@ use axum::{
     routing::get,
 };
 use maud::html;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::sync::Arc;
 use subtle::ConstantTimeEq;
 use tokio::{
@@ -145,41 +146,49 @@ fn form(error: &str) -> Response {
     )
 }
 
+// Keep only the password hash and connection secrets while the first writes
+// are pending. A restart can safely finish after a partial database failure.
+#[derive(Serialize, Deserialize)]
+struct Pending {
+    config: Secrets,
+    owner: Value,
+}
+
+const RETRY: &str = "Setup was interrupted. Check storage access and restart Rustle to resume.";
+
 async fn install(input: Install) -> Result<(Cms, String), &'static str> {
     let config = Secrets {
         database: input.connection()?,
         token: auth::token(),
         data_key: auth::random(),
     };
-    let owner = auth::first_account(input.username.clone(), input.email, input.password).await?;
+    let owner = auth::first_account(input.username, input.email, input.password).await?;
     let db = crate::connect(&config.database, Some(&config.data_key))
         .await
         .map_err(|_| "Cannot connect. Check the database settings and try again.")?;
     let existing = "Choose an empty database or restore its original secret files.";
-    if db
-        .setting::<serde_json::Value>("accounts")
-        .await
-        .map_err(|_| existing)?
-        .is_some()
-    {
+    if !db.is_empty().await.map_err(|_| existing)? {
         return Err(existing);
     }
-    for kind in ["posts", "pages"] {
-        if !db
-            .list(kind, true, 0)
-            .await
-            .map_err(|_| existing)?
-            .is_empty()
-        {
-            return Err(existing);
-        }
-    }
+    let pending = Pending { config, owner };
     Vault::from_env()
-        .save(&config)
+        .pending()
+        .save(&pending)
         .map_err(|_| "Could not create the private settings files.")?;
-    db.save_setting("accounts", &owner)
-        .await
-        .map_err(|_| "Cannot save the account.")?;
+    finish(db, pending).await
+}
+
+async fn finish(db: Cms, pending: Pending) -> Result<(Cms, String), &'static str> {
+    let Pending { config, owner } = pending;
+    let username = owner[0]["username"].as_str().ok_or(RETRY)?;
+    match db.setting::<Value>("accounts").await.map_err(|_| RETRY)? {
+        Some(accounts) if accounts != owner => return Err(RETRY),
+        Some(_) => {}
+        None => db
+            .save_setting("accounts", &owner)
+            .await
+            .map_err(|_| RETRY)?,
+    }
     for (kind, slug, title, body) in [
         (
             "posts",
@@ -190,10 +199,15 @@ async fn install(input: Install) -> Result<(Cms, String), &'static str> {
         (
             "pages",
             "hello",
-            format!("Hello {}", input.username),
+            format!("Hello {username}"),
             "Welcome to Rustle. This is your first page.",
         ),
     ] {
+        match db.original(kind, slug).await {
+            Ok(_) => continue,
+            Err(crate::application::Error::Rule(crate::domain::RuleError::Missing)) => {}
+            Err(_) => return Err(RETRY),
+        }
         let content = Content {
             title,
             body: body.into(),
@@ -202,8 +216,9 @@ async fn install(input: Install) -> Result<(Cms, String), &'static str> {
         };
         db.save(kind.into(), slug.into(), content)
             .await
-            .map_err(|_| "Cannot save starter content.")?;
+            .map_err(|_| RETRY)?;
     }
+    Vault::from_env().finish_setup(&config).map_err(|_| RETRY)?;
     Ok((db, config.token))
 }
 
@@ -231,6 +246,11 @@ pub(crate) async fn run(
     transport: &Transport,
     socket: &std::net::TcpListener,
 ) -> StorageResult<(Cms, String)> {
+    if let Some(pending) = Vault::from_env().pending().read::<Pending>()? {
+        let config = &pending.config;
+        let db = crate::connect(&config.database, Some(&config.data_key)).await?;
+        return Ok(finish(db, pending).await?);
+    }
     let address = socket.local_addr()?;
     if !address.ip().is_loopback() && transport.scheme() != "https" {
         return Err(

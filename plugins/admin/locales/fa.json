@@ -354,6 +354,7 @@
     "Check RustFS configuration and bucket permissions.": "تنظیمات RustFS و دسترسی به مخزن فایل را بررسی کن.",
     "Upload failed": "بارگذاری ناموفق بود",
     "Choose an image": "یک تصویر انتخاب کن",
-    "File saved to Media. Choose where to insert it.": "فایل در رسانه‌ها ذخیره شد. جایی برای درج آن انتخاب کن."
+    "File saved to Media. Choose where to insert it.": "فایل در رسانه‌ها ذخیره شد. جایی برای درج آن انتخاب کن.",
+    "Setup was interrupted. Check storage access and restart Rustle to resume.": "راه‌اندازی نیمه‌کاره ماند. دسترسی به فضای ذخیره‌سازی را بررسی کن و برای ادامه Rustle را دوباره اجرا کن."
   }
 }

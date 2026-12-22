@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import sqlite3
 import subprocess
 from tempfile import TemporaryDirectory
 from urllib.parse import urlencode
@@ -93,3 +94,46 @@ with TemporaryDirectory() as folder:
     _, logs = server.communicate(timeout=10)
     assert server.returncode and "Rustle setup" not in logs and password not in logs
     print("Private setup, seed, encrypted database, reboot and wrong key checks passed")
+
+    # Simulate the database going read-only after saving the owner and first post.
+    interrupted = root / "interrupted.db"
+    with sqlite3.connect(interrupted) as db:
+        db.executescript("""
+            CREATE TABLE rustle_entries (
+                kind TEXT, slug TEXT, title TEXT, published INTEGER, updated INTEGER,
+                payload TEXT, PRIMARY KEY (kind, slug)
+            );
+            CREATE TRIGGER stop_setup BEFORE INSERT ON rustle_entries
+                WHEN NEW.kind = 'pages' BEGIN SELECT RAISE(FAIL, 'interrupted'); END;
+        """)
+    private = root / "recovery"
+    env["RUSTLE_HOME"] = str(private)
+    server = start()
+    try:
+        setup = server.stderr.readline().split()[-1]
+        data.update(code=server.stderr.readline().split()[-1], file=interrupted.name)
+        response = urlopen(setup, urlencode(data).encode(), timeout=20).read()
+        assert b"Setup was interrupted" in response
+        assert not (private / "secrets.hpke").exists()
+        pending = private / "setup.hpke"
+        assert password.encode() not in pending.read_bytes()
+        assert b"writer@example.org" not in pending.read_bytes()
+    finally:
+        server.terminate()
+        server.wait()
+
+    with db:
+        assert db.execute("SELECT COUNT(*) FROM rustle_entries").fetchone()[0] == 2
+        db.execute("DROP TRIGGER stop_setup")
+    db.close()
+    server = start()
+    try:
+        line = server.stderr.readline()
+        assert line.startswith("Rustle listening"), line
+        url = line.split()[-1]
+        check()
+        assert not pending.exists() and (private / "secrets.hpke").exists()
+        print("Resuming an interrupted private installation passed")
+    finally:
+        server.terminate()
+        server.wait()

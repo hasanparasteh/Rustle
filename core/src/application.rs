@@ -88,6 +88,19 @@ impl Cms {
         result
     }
 
+    /// A settings-only store belongs to an existing installation too.
+    pub async fn is_empty(&self) -> StorageResult<bool> {
+        for kind in ["settings", "posts", "pages"] {
+            let entries = self
+                .query("list", kind, "", self.store.list(kind, true, 0))
+                .await?;
+            if !entries.is_empty() {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
     pub async fn list(&self, kind: &str, admin: bool, offset: u32) -> Result<Vec<Summary>, Error> {
         validate_kind(kind)?;
         self.hooks.filter("content.before_list", kind, "", None)?;

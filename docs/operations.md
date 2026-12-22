@@ -15,6 +15,10 @@ On a fresh installation, copy the one-time setup code from the terminal to
 [the installer](http://127.0.0.1:3000/setup). Choose an owner, email and password.
 Select a database and enter its connection details. Use a fresh database.
 The installer creates one welcome post and a page addressed to the owner.
+If a database write fails midway, fix the storage issue and restart Rustle.
+The encrypted `setup.hpke` file holds the connection details and owner hash
+until setup finishes. Rustle resumes missing writes without resetting an
+existing account.
 
 Run future starts from the same directory. The private configuration remains in
 `.rustle/` unless you set `RUSTLE_HOME`. See [security and migration](security.md)
@@ -73,7 +77,7 @@ driver URL. Percent-encode reserved characters in credentials.
 | `RUSTLE_BIND` | API, installer and admin, default `127.0.0.1:3000` |
 | `RUSTLE_SITE_BIND` | Site listener, default `127.0.0.1:4000` for a sealed installation. Set `off` to disable. Set an address to opt in with explicit credentials. |
 | `RUSTLE_SITE_URL` | Public origin used by search metadata. The SEO settings can override it. |
-| `RUSTLE_ROOT` | Parent of `plugins/` and `themes/`, default working directory |
+| `RUSTLE_ROOT` | Parent of `plugins/`, `themes/` and `locales/`, default working directory |
 | `RUSTLE_HOME` | Directory containing private bootstrap data |
 | `RUSTLE_KEY_FILE` | Path to the private recipient key |
 | `RUSTLE_TLS_CERT`, `RUSTLE_TLS_KEY` | PEM certificate chain and private key for both listeners |

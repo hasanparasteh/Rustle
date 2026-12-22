@@ -82,7 +82,28 @@ impl Vault {
         }
     }
 
+    #[cfg(feature = "admin")]
+    pub fn pending(&self) -> Self {
+        Self {
+            config: self.config.with_file_name("setup.hpke"),
+            key: self.key.clone(),
+        }
+    }
+
+    #[cfg(feature = "admin")]
+    pub fn finish_setup(&self, secrets: &Secrets) -> StorageResult<()> {
+        self.save(secrets)?;
+        if fs::remove_file(self.pending().config).is_err() {
+            eprintln!("Setup complete. Could not remove the encrypted setup.hpke file.");
+        }
+        Ok(())
+    }
+
     pub fn load(&self) -> StorageResult<Option<Secrets>> {
+        self.read()
+    }
+
+    pub fn read<T: serde::de::DeserializeOwned>(&self) -> StorageResult<Option<T>> {
         if !self.config.try_exists()? {
             return Ok(None);
         }
@@ -110,7 +131,7 @@ impl Vault {
         Ok(Some(serde_json::from_slice(&plain)?))
     }
 
-    pub fn save(&self, secrets: &Secrets) -> StorageResult<()> {
+    pub fn save(&self, secrets: &impl Serialize) -> StorageResult<()> {
         let recipient = if self.key.try_exists()? {
             let key = Private::from_bytes(&private_read(&self.key)?)
                 .map_err(|_| "invalid recipient key")?;
