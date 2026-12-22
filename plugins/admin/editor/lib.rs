@@ -168,7 +168,7 @@ fn filter_choices(query: &str) -> Result {
     Ok(())
 }
 
-fn format(block: &Element, action: &str) -> Result {
+fn format(block: &Element, action: &str, href: &str) -> Result {
     if rich::enabled(block) {
         return rich::apply(block, action, None);
     }
@@ -177,7 +177,10 @@ fn format(block: &Element, action: &str) -> Result {
     let end = editor.selection_end()?.unwrap_or(start);
     // Browser selections are UTF-16 offsets, including when writing emoji.
     let utf16 = editor.value().encode_utf16().collect::<Vec<_>>();
-    let selected = String::from_utf16_lossy(&utf16[start as usize..end as usize]);
+    let mut selected = String::from_utf16_lossy(&utf16[start as usize..end as usize]);
+    if action == "link" && selected.is_empty() {
+        selected.push_str(href);
+    }
     let (left, right) = match action {
         "bold" => ("**", "**".into()),
         "italic" => ("*", "*".into()),
@@ -187,22 +190,17 @@ fn format(block: &Element, action: &str) -> Result {
         "sup" => ("^", "^".into()),
         "sub" => ("~", "~".into()),
         "code" => ("`", "`".into()),
-        "link" => {
-            let Some(url) = web_sys::window().unwrap().prompt_with_message("URL")? else {
-                return Ok(());
-            };
-            if url.trim().is_empty() {
-                return Ok(());
-            }
-            ("[", format!("]({})", url.trim()))
-        }
+        "link" => ("[", format!("]({})", inline::destination(href))),
         _ => return Ok(()),
     };
     history::checkpoint();
     editor.set_range_text_with_start_and_end(&format!("{left}{selected}{right}"), start, end)?;
     editor.focus()?;
     let shift = left.len() as u32;
-    editor.set_selection_range(start + shift, end + shift)
+    editor.set_selection_range(
+        start + shift,
+        start + shift + selected.encode_utf16().count() as u32,
+    )
 }
 
 fn action(name: &str, block: Element) -> Result {
@@ -235,8 +233,7 @@ fn action(name: &str, block: Element) -> Result {
             dialog("library").close();
             return Ok(());
         }
-        "library" | "featured" => return media::library(name, &block),
-        "link" if rich::enabled(&block) => return media::library("link", &block),
+        "library" | "featured" | "link" => return media::library(name, &block),
         "apply-link" => return media::apply_link(),
         "undo" | "redo" => return history::restore(name == "undo"),
         "outline" => {
@@ -246,7 +243,7 @@ fn action(name: &str, block: Element) -> Result {
         }
         "up" | "down" | "remove" if locked(&block) => return Ok(()),
         "up" | "down" | "remove" | "duplicate" => history::checkpoint(),
-        _ => return format(&block, name),
+        _ => return format(&block, name, ""),
     }
     let previous = block.previous_element_sibling();
     let next = block.next_element_sibling();
@@ -327,8 +324,11 @@ fn keydown(key: &KeyboardEvent, target: &Element) -> Result {
         key.prevent_default();
         return action("outline", active());
     }
-    if command && name == "s" {
+    if command && name.eq_ignore_ascii_case("s") {
         key.prevent_default();
+        if target.closest("dialog")?.is_some() || media::busy() {
+            return Ok(());
+        }
         if let Some(save) = by_id("editor").query_selector("[value=save]")? {
             save.unchecked_into::<HtmlElement>().click();
         }
@@ -421,6 +421,9 @@ fn dispatch(event: Event) -> Result {
         autosave::changed();
     }
     match event.type_().as_str() {
+        "submit" if media::busy() || target.query_selector("dialog[open]")?.is_some() => {
+            event.prevent_default();
+        }
         "focusin" => {
             if let Some(block) = unit {
                 ACTIVE.set(Some(block))
@@ -434,12 +437,14 @@ fn dispatch(event: Event) -> Result {
                 .clipboard_data()
             {
                 event.prevent_default();
-                if let Some(file) = data.files().and_then(|files| files.get(0)) {
-                    media::send(file);
+                if let Some(files) = data.files().filter(|files| files.length() != 0) {
+                    media::batch(files);
                 } else if let Some(block) = unit {
                     let value = data.get_data("text/plain")?;
                     let selection = document().get_selection()?;
-                    if inline::safe_link(&value) && selection.is_some_and(|s| !s.is_collapsed()) {
+                    if inline::safe_text_link(&value)
+                        && selection.is_some_and(|s| !s.is_collapsed())
+                    {
                         rich::apply(&block, "link", Some(&value))?;
                     } else {
                         rich::insert(&block, &value)?;
@@ -531,6 +536,7 @@ pub fn mount() -> Result {
     });
     for name in [
         "focusin",
+        "submit",
         "mousedown",
         "click",
         "paste",

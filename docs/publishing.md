@@ -1,5 +1,24 @@
 # Writing and search
 
+## Panel languages
+
+Rustle includes English and Persian. Set the language on the login screen or in
+the sidebar. Your browser remembers the choice. Add a language by placing a
+UTF-8 file such as `locales/de.json` under `RUSTLE_ROOT` and restarting Rustle.
+
+```json
+{
+  "name": "Deutsch",
+  "rtl": false,
+  "messages": { "Posts": "Beiträge", "Pages": "Seiten", "Save": "Speichern" }
+}
+```
+
+Use a two- or three-letter lowercase language code and set `rtl` for a right-to-left
+language. Missing labels retain their built-in text. Copy the keys from
+`plugins/admin/locales/fa.json` in the source tree. The panel language does
+not translate articles or change the language set in SEO.
+
 ## Write
 
 Open **Posts** or **Pages**. Choose a lowercase slug with hyphens, enter a title
@@ -31,7 +50,9 @@ Use a supported YouTube or Vimeo URL for a player. Other embeds become links.
 Choose **Upload** or drop files into the editor. Images, video, audio and
 downloadable files are stored in [RustFS](operations.md#rustfs). Paste an image
 into a visual block or choose an existing file in **Media**. Use **Link** to
-attach a file to selected text. Set image alternative text before publishing.
+attach a file to selected text in both visual and Markdown mode. Text also
+supports direct `mailto:` and `tel:` links. Give images alternative text before
+publishing. Wait for the upload to finish before saving.
 The limit is 64 MiB per file. The adapter buffers each file in memory and supports
 single-range responses for playback. Links are public. Active document formats
 such as HTML and SVG are downloads.

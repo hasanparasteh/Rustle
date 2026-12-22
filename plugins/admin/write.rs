@@ -207,7 +207,13 @@ fn editor(entry: &Entry, user: &User, versions: Markup, metadata: Markup) -> Res
                                     div.tools {
                                         button type="button" data-do="library" { (t("Media")) }
                                         label.file { (t("Upload")) input type="file" multiple id="upload"; }
-                                        small #upload-status role="status" {}
+                                        small #upload-status role="status" data-failed=(t("Upload failed"))
+                                            data-max=(crate::media::MAX_UPLOAD)
+                                            data-limit=(t("Choose one file up to 64 MiB."))
+                                            data-store=(t("Check RustFS configuration and bucket permissions."))
+                                            data-image=(t("Choose an image"))
+                                            data-stored=(t("File saved to Media. Choose where to insert it."))
+                                            data-busy=(t("Wait for the upload to finish.")) {}
                                     }
                                     button #append type="button" data-do="add" { "+ " (t("Add block")) }
                                 } @else {
@@ -275,6 +281,7 @@ fn editor(entry: &Entry, user: &User, versions: Markup, metadata: Markup) -> Res
                             label.file { (t("Upload")) input type="file" id="choose-upload"; }
                         }
                         p { (t("Anyone with the link can open an uploaded file.")) }
+                        small #picker-status role="status" {}
                         div.media-grid #library-items {}
                     }
                     dialog #inserter {

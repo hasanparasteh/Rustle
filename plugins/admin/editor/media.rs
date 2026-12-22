@@ -2,12 +2,34 @@ use super::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{File, FileList, FormData, Headers, Range, RequestInit, Response};
 
+enum LinkSelection {
+    Visual(Element, Range),
+    Source(Element, u32, u32),
+}
+
 thread_local! {
-    static SELECTION:RefCell<Option<(Element,Range)>>=const{RefCell::new(None)};
+    static SELECTION:RefCell<Option<LinkSelection>>=const{RefCell::new(None)};
 }
 
 fn status(value: &str) {
-    by_id("upload-status").set_text_content(Some(value))
+    by_id("upload-status").set_text_content(Some(value));
+    if dialog("library").open() {
+        by_id("picker-status").set_text_content(Some(value));
+    }
+}
+
+fn message(key: &str) -> String {
+    by_id("upload-status")
+        .get_attribute(key)
+        .unwrap_or_default()
+}
+
+pub fn busy() -> bool {
+    if !by_id("editor").has_attribute("aria-busy") {
+        return false;
+    }
+    status(&message("data-busy"));
+    true
 }
 
 async fn request(path: &str, form: Option<&FormData>) -> Result<JsValue> {
@@ -24,7 +46,12 @@ async fn request(path: &str, form: Option<&FormData>) -> Result<JsValue> {
         .fetch_with_str_and_init(path, &init);
     let response: Response = JsFuture::from(promise).await?.dyn_into()?;
     if !response.ok() {
-        return Err(JsFuture::from(response.text()?).await?);
+        let message = match response.status() {
+            400 | 413 => message("data-limit"),
+            503 => message("data-store"),
+            _ => message("data-failed"),
+        };
+        return Err(message.into());
     }
     JsFuture::from(response.json()?).await
 }
@@ -42,35 +69,45 @@ pub fn upload(input: HtmlInputElement) {
     }
 }
 
-pub fn send(file: File) {
-    send_all(vec![file])
-}
-
 pub fn batch(files: FileList) {
     send_all((0..files.length()).filter_map(|i| files.get(i)).collect())
 }
 
 fn send_all(files: Vec<File>) {
     let editor = by_id("editor");
-    if files.is_empty() || editor.has_attribute("aria-busy") {
+    if files.is_empty() || busy() {
         return;
     }
+    // Typing elsewhere while the upload is in flight must not move its destination.
+    let mut anchor = active();
+    let from_picker = dialog("library").open();
     let _ = editor.set_attribute("aria-busy", "true");
     spawn_local(async move {
         let count = files.len();
         let result = async {
+            let limit = message("data-max")
+                .parse::<f64>()
+                .map_err(|_| message("data-limit"))?;
             for (i, file) in files.into_iter().enumerate() {
-                status(&format!("{} / {}", i + 1, count));
+                if !(1.0..=limit).contains(&file.size()) {
+                    return Err(message("data-limit").into());
+                }
+                status(&format!("{} / {} · {}", i + 1, count, file.name()));
                 let csrf: HtmlInputElement = field(&by_id("editor"), "csrf");
                 let form = FormData::new()?;
                 form.append_with_str("csrf", &csrf.value())?;
                 form.append_with_blob_and_filename("file", &file, &file.name())?;
                 let item = request("/admin/files/upload", Some(&form)).await?;
+                if !anchor.is_connected() || (from_picker && !dialog("library").open()) {
+                    return Err(message("data-stored").into());
+                }
+                ACTIVE.set(Some(anchor.clone()));
                 choose(
                     &property(&item, "kind")?,
                     &property(&item, "url")?,
                     &property(&item, "name")?,
                 )?;
+                anchor = active();
             }
             Ok::<(), JsValue>(())
         }
@@ -78,14 +115,18 @@ fn send_all(files: Vec<File>) {
         let _ = editor.remove_attribute("aria-busy");
         match result {
             Ok(()) => status("✓"),
-            Err(error) => status(error.as_string().as_deref().unwrap_or("Upload failed")),
+            Err(error) => status(&error.as_string().unwrap_or_else(|| message("data-failed"))),
         }
     })
 }
 
 pub fn library(target: &str, block: &Element) -> Result {
+    if busy() {
+        return Ok(());
+    }
     ACTIVE.set(Some(block.clone()));
     let link = target == "link";
+    by_id("picker-status").set_text_content(None);
     dialog("library").set_attribute("data-target", target)?;
     let tools: HtmlElement = by_id("link-tools").unchecked_into();
     tools.set_hidden(!link);
@@ -94,9 +135,18 @@ pub fn library(target: &str, block: &Element) -> Result {
         .set_value("");
     let input = by_id("href").unchecked_into::<HtmlInputElement>();
     if link {
-        let (range, href) = rich::link_selection(block)?;
-        SELECTION.set(Some((block.clone(), range)));
-        input.set_value(&href);
+        input.remove_attribute("aria-invalid")?;
+        if rich::enabled(block) {
+            let (range, href) = rich::link_selection(block)?;
+            SELECTION.set(Some(LinkSelection::Visual(block.clone(), range)));
+            input.set_value(&href);
+        } else {
+            let editor = text(block);
+            let start = editor.selection_start()?.unwrap_or_default();
+            let end = editor.selection_end()?.unwrap_or(start);
+            SELECTION.set(Some(LinkSelection::Source(block.clone(), start, end)));
+            input.set_value("");
+        }
     }
     let grid = by_id("library-items");
     grid.set_text_content(Some("…"));
@@ -107,6 +157,8 @@ pub fn library(target: &str, block: &Element) -> Result {
     spawn_local(async move {
         if let Err(error) = populate(&grid).await {
             grid.set_text_content(error.as_string().as_deref());
+        } else {
+            search(by_id("find-media").unchecked_into());
         }
     });
     Ok(())
@@ -126,16 +178,20 @@ pub fn apply_link() -> Result {
     let input = by_id("href").unchecked_into::<HtmlInputElement>();
     let value = input.value();
     let href = value.trim();
-    if !inline::safe_link(href) {
+    if !inline::safe_text_link(href) {
         input.set_attribute("aria-invalid", "true")?;
         return input.focus();
     }
     input.remove_attribute("aria-invalid")?;
     dialog("library").close();
-    if let Some((block, range)) = SELECTION.take() {
-        rich::link(&block, &range, href)?;
+    match SELECTION.take() {
+        Some(LinkSelection::Visual(block, range)) => rich::link(&block, &range, href),
+        Some(LinkSelection::Source(block, start, end)) => {
+            text(&block).set_selection_range(start, end)?;
+            format(&block, "link", href)
+        }
+        None => Ok(()),
     }
-    Ok(())
 }
 
 async fn populate(grid: &Element) -> Result {
@@ -187,7 +243,7 @@ fn choose(ty: &str, url: &str, name: &str) -> Result {
             }
             Some("featured") => {
                 if ty != "image" {
-                    return Err("Choose an image".into());
+                    return Err(message("data-image").into());
                 }
                 field::<HtmlInputElement>(&by_id("editor"), "featured").set_value(url);
                 autosave::changed();

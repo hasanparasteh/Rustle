@@ -16,6 +16,19 @@ pub fn safe_link(raw: &str) -> bool {
     })
 }
 
+// Contact links are for text only. Assets and redirects keep the HTTP allowlist.
+pub fn safe_text_link(raw: &str) -> bool {
+    safe_link(raw)
+        || (raw.starts_with("mailto:") || raw.starts_with("tel:"))
+            && !raw.chars().any(|c| c.is_control() || c.is_whitespace())
+            && url::Url::parse(raw).is_ok_and(|url| !url.path().is_empty())
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn destination(url: &str) -> String {
+    url.replace('(', "%28").replace(')', "%29")
+}
+
 pub fn render(text: &str) -> String {
     let parser = Parser::new_ext(
         text,
@@ -33,7 +46,7 @@ pub fn render(text: &str) -> String {
             title,
             id,
         }) => {
-            let dest_url = if safe_link(&dest_url) {
+            let dest_url = if safe_text_link(&dest_url) {
                 dest_url
             } else {
                 "#".into()

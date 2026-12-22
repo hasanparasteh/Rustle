@@ -55,7 +55,7 @@ pub fn document(view: &str, title: &str, body: Markup) -> Response {
     let language = i18n::current();
     let html = html! {
         (DOCTYPE)
-        html lang=(language.code()) dir=(language.direction()) {
+        html lang=(language.code) dir=(language.direction()) {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width, initial-scale=1";
@@ -267,7 +267,6 @@ struct View {
     state: String,
     #[cfg(feature = "sso")]
     provider: String,
-    lang: String,
     view: String,
     kind: String,
     slug: String,
@@ -284,9 +283,6 @@ async fn page(
     Query(mut v): Query<View>,
     #[cfg(feature = "sso")] Extension(flows): Extension<auth::sso::Flows>,
 ) -> Api<Response> {
-    if !v.lang.is_empty() {
-        return Ok(i18n::choose(&v.lang));
-    }
     #[cfg(feature = "sso")]
     if !v.code.is_empty() || v.provider == "oidc" {
         return auth::sso::browser_oidc(&access, &flows, headers, v.code, v.state).await;

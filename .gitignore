@@ -28,3 +28,4 @@ __pycache__/
 .rustle/
 node_modules/
 /todos.md
+/locales/

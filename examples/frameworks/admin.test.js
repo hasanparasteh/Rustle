@@ -88,8 +88,30 @@ export async function testAdmin(browser, api, site, token, root) {
   await p.press("#href","Enter");
   assert.equal(await text.last().locator("a").getAttribute("href"),"https://example.org/article");
   if (process.env.RUSTLE_S3_ENDPOINT) {
+    let resume;
+    const pending = new Promise(resolve => { resume = resolve; });
+    await p.route("**/admin/files/upload", async route => {
+      await pending;
+      await route.continue();
+    });
     await p.locator("#upload").setInputFiles(["../../site/preview.png","../../LICENSE"]);
+    await p.waitForSelector("#editor[aria-busy]");
+    await text.first().click();
+    await p.keyboard.press("Control+s");
+    assert.match(await p.innerText("#upload-status"), /Wait for/);
+    resume();
     await p.waitForSelector(".unit[data-kind=file]");
+    await p.waitForSelector("#editor:not([aria-busy])");
+    await p.click("#source");
+    const filename = p.locator(".unit[data-kind=file] textarea");
+    await filename.fill("سند 🙂");
+    await filename.selectText();
+    await p.keyboard.press("Control+k");
+    await p.fill("#find-media","license");
+    await p.locator("#library-items button[data-name=LICENSE]").first().click();
+    assert.match(await filename.inputValue(), /^\[سند 🙂\]\(\/media\//);
+    await filename.fill("LICENSE");
+    await p.click("#source");
     await text.first().selectText();
     await p.keyboard.press("Control+k");
     await p.fill("#find-media","license");

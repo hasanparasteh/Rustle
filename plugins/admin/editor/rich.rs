@@ -91,7 +91,7 @@ fn markdown(node: &Node, out: &mut String) {
             .get_attribute("href")
             .unwrap_or_default();
         out.push('(');
-        out.push_str(&href.replace('(', "%28").replace(')', "%29"));
+        out.push_str(&inline::destination(&href));
         out.push(')');
     }
 }
@@ -165,7 +165,7 @@ pub fn apply(block: &Element, action: &str, url: Option<&str>) -> Result {
     };
     let current = parent_tag(&range, tag)?;
     let href = url.unwrap_or_default();
-    if !href.is_empty() && !inline::safe_link(href) {
+    if !href.is_empty() && !inline::safe_text_link(href) {
         return Ok(());
     }
     history::checkpoint();

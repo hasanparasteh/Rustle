@@ -37,6 +37,10 @@ with TemporaryDirectory() as folder:
                RUSTLE_ROOT=folder,RUSTLE_SITE_BIND="off")
     for key in ["DATABASE_URL","RUSTLE_TOKEN","RUSTLE_TLS_KEY","RUSTLE_TLS_CERT","RUSTLE_KEY_FILE"]:
         env.pop(key,None)
+    locales = root / "locales"
+    locales.mkdir()
+    german = {"name":"Deutsch","messages":{"Owner":"<Besitzer>"}}
+    (locales / "de.json").write_text(json.dumps(german))
     server = start()
     try:
         line = server.stderr.readline()
@@ -46,6 +50,12 @@ with TemporaryDirectory() as folder:
         code = server.stderr.readline().strip().split()[-1]
         form = urlopen(setup,timeout=10).read()
         assert b"SQLite" in form and code.encode() not in form
+        request = Request(setup, headers={"Accept-Language":"de-DE,de"})
+        german_form = urlopen(request, timeout=10).read()
+        assert b'lang="de"' in german_form and b'&lt;Besitzer&gt;' in german_form
+        assert b'<Besitzer>' not in german_form and b'Database file' in german_form
+        request = Request(setup, headers={"Cookie":"rustle_lang=fa","Accept-Language":"de"})
+        assert b'lang="fa" dir="rtl"' in urlopen(request, timeout=10).read()
         data = dict(code="wrong",username="writer",email="writer@example.org",
                     password=password,driver="sqlite",file="test.db")
         response = urlopen(setup,urlencode(data).encode(),timeout=20).read()

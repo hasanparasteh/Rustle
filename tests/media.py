@@ -5,6 +5,7 @@ from pathlib import Path
 import secrets
 import subprocess
 from tempfile import TemporaryDirectory
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
@@ -34,7 +35,10 @@ try:
     url = line.split()[-1]
     auth = {"Authorization": "Bearer " + token}
     upload = dict(auth, **{"Content-Type": "multipart/form-data; boundary=rustle"})
-    files = {"image.png": Path("site/preview.png").read_bytes(),
+    call("/media/00000000000000000000000000000000/missing.png", 404)
+    files = {"پیوست.pdf": b"test document",
+             "track.ogg": b"OggS",
+             "image.png": Path("site/preview.png").read_bytes(),
              "story.html": b"<script>bad()</script>",
              "film.mp4": Path(os.environ["TEST_VIDEO"]).read_bytes() if os.getenv("TEST_VIDEO") else bytes(range(255))}
     for name, content in files.items():
@@ -42,14 +46,14 @@ try:
                 'Content-Type: application/octet-stream\r\n\r\n').encode() + content + b'\r\n--rustle--\r\n'
         call("/admin/media", 401, data)
         item = json.loads(call("/admin/media", data=data, headers=upload)[0])
-        body, headers = call(item["url"])
+        body, headers = call(quote(item["url"]))
         assert body == content
-        if name.endswith(".html"):
+        if name.endswith((".html", ".pdf")):
             assert headers["Content-Disposition"].startswith("attachment")
         if name.endswith(".mp4"):
             assert headers["Content-Type"] == "video/mp4"
-            assert call(item["url"], 206, headers={"Range":"bytes=2-10"})[0] == content[2:11]
-            call(item["url"], 416, headers={"Range":"bytes=999999999-"})
+            assert call(quote(item["url"]), 206, headers={"Range":"bytes=2-10"})[0] == content[2:11]
+            call(quote(item["url"]), 416, headers={"Range":"bytes=999999999-"})
         listed = json.loads(call("/admin/media", headers=auth)[0])
         assert item in listed
     print("RustFS upload, list, range, download and access control passed")

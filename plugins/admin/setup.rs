@@ -109,7 +109,7 @@ fn form(error: &str) -> Response {
         html! {
             main{
                 form.auth.setup #login action="/setup" method="post"{
-                    (panel::brand())
+                    div.bar { (panel::brand()) (i18n::picker()) }
                     h1{ (t("Set up Rustle")) }
                     @if !error.is_empty(){ p.alert role="alert"{ (t(error)) } }
                     label{
