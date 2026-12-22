@@ -4,7 +4,7 @@ use web_sys::{File, FileList, FormData, Headers, Range, RequestInit, Response};
 
 enum LinkSelection {
     Visual(Element, Range),
-    Source(Element, u32, u32),
+    Source(source::Selection),
 }
 
 thread_local! {
@@ -120,6 +120,23 @@ fn send_all(files: Vec<File>) {
     })
 }
 
+fn source(block: &Element) -> HtmlInputElement {
+    field(block, "block_url")
+}
+
+fn multiple(block: &Element) -> bool {
+    matches!(kind(block).value().as_str(), "gallery" | "playlist")
+}
+
+fn media_kind(block: &Element) -> &'static str {
+    match kind(block).value().as_str() {
+        "image" | "gallery" | "cover" | "media-text" => "image",
+        "audio" | "playlist" => "audio",
+        "video" => "video",
+        _ => "",
+    }
+}
+
 pub fn library(target: &str, block: &Element) -> Result {
     if busy() {
         return Ok(());
@@ -127,7 +144,20 @@ pub fn library(target: &str, block: &Element) -> Result {
     ACTIVE.set(Some(block.clone()));
     let link = target == "link";
     by_id("picker-status").set_text_content(None);
-    dialog("library").set_attribute("data-target", target)?;
+    let picker = dialog("library");
+    let filter = match target {
+        "featured" | "seo_socialImage" | "seo_xImage" => "image",
+        "pick" | "replace" => media_kind(block),
+        _ => "",
+    };
+    picker.set_attribute("data-target", target)?;
+    picker.set_attribute("data-filter", filter)?;
+    let upload = by_id("choose-upload");
+    if filter.is_empty() {
+        upload.remove_attribute("accept")?;
+    } else {
+        upload.set_attribute("accept", &format!("{filter}/*"))?;
+    }
     let tools: HtmlElement = by_id("link-tools").unchecked_into();
     tools.set_hidden(!link);
     by_id("find-media")
@@ -141,10 +171,9 @@ pub fn library(target: &str, block: &Element) -> Result {
             SELECTION.set(Some(LinkSelection::Visual(block.clone(), range)));
             input.set_value(&href);
         } else {
-            let editor = text(block);
-            let start = editor.selection_start()?.unwrap_or_default();
-            let end = editor.selection_end()?.unwrap_or(start);
-            SELECTION.set(Some(LinkSelection::Source(block.clone(), start, end)));
+            SELECTION.set(Some(LinkSelection::Source(source::Selection::capture(
+                block,
+            )?)));
             input.set_value("");
         }
     }
@@ -186,27 +215,23 @@ pub fn apply_link() -> Result {
     dialog("library").close();
     match SELECTION.take() {
         Some(LinkSelection::Visual(block, range)) => rich::link(&block, &range, href),
-        Some(LinkSelection::Source(block, start, end)) => {
-            text(&block).set_selection_range(start, end)?;
-            format(&block, "link", href)
-        }
+        Some(LinkSelection::Source(selection)) => selection.apply("link", href),
         None => Ok(()),
     }
 }
 
 async fn populate(grid: &Element) -> Result {
     let items = request("/admin/files/list", None).await?;
-    let images_only = matches!(
-        dialog("library").get_attribute("data-target").as_deref(),
-        Some("featured" | "seo_socialImage" | "seo_xImage")
-    );
+    let filter = dialog("library")
+        .get_attribute("data-filter")
+        .unwrap_or_default();
     grid.set_text_content(None);
     for item in js_sys::Array::from(&items) {
         let button = document().create_element("button")?;
         let url = property(&item, "url")?;
         let kind = property(&item, "kind")?;
         let name = property(&item, "name")?;
-        if images_only && kind != "image" {
+        if !filter.is_empty() && kind != filter {
             continue;
         }
         button.set_attribute("type", "button")?;
@@ -235,8 +260,34 @@ pub fn select(button: &Element) -> Result {
 
 fn choose(ty: &str, url: &str, name: &str) -> Result {
     let picker = dialog("library");
+    let current = active();
     if picker.open() {
+        let filter = picker.get_attribute("data-filter").unwrap_or_default();
+        if !filter.is_empty() && ty != filter {
+            return Err(message("data-mismatch").into());
+        }
         match picker.get_attribute("data-target").as_deref() {
+            Some("replace") => {
+                let index = slot(&picker)?;
+                picker.close();
+                return change_item(&current, index, "replace", url);
+            }
+            Some("pick") if !multiple(&current) => {
+                picker.close();
+                history::checkpoint();
+                let previous = source(&current).value();
+                if kind(&current).value() == "file" {
+                    let label = text(&current);
+                    if label.value().is_empty()
+                        || previous.rsplit('/').next() == Some(&label.value())
+                    {
+                        label.set_value(name);
+                    }
+                }
+                source(&current).set_value(url);
+                sync(&current)?;
+                return focus(&current);
+            }
             Some("link") => {
                 by_id("href")
                     .unchecked_into::<HtmlInputElement>()
@@ -244,9 +295,6 @@ fn choose(ty: &str, url: &str, name: &str) -> Result {
                 return apply_link();
             }
             Some(field_name @ ("featured" | "seo_socialImage" | "seo_xImage")) => {
-                if ty != "image" {
-                    return Err(message("data-image").into());
-                }
                 field::<HtmlInputElement>(&by_id("editor"), field_name).set_value(url);
                 autosave::changed();
                 picker.close();
@@ -255,23 +303,17 @@ fn choose(ty: &str, url: &str, name: &str) -> Result {
             _ => picker.close(),
         }
     }
-    let current = active();
-    let selected = kind(&current).value();
-    let empty = field::<HtmlInputElement>(&current, "block_url")
-        .value()
-        .is_empty();
-    let append =
-        (selected == "gallery" && ty == "image") || (selected == "playlist" && ty == "audio");
-    let block = if append
-        || (selected == ty && empty)
-        || (matches!(selected.as_str(), "cover" | "media-text") && empty) && ty == "image"
-    {
+    let append = multiple(&current) && media_kind(&current) == ty;
+    let empty = source(&current).value().is_empty();
+    let same_kind =
+        media_kind(&current) == ty || (kind(&current).value() == "file" && ty == "file");
+    let block = if append || (empty && same_kind) {
         history::checkpoint();
         current
     } else {
         insert(ty)?
     };
-    let source: HtmlInputElement = field(&block, "block_url");
+    let source = source(&block);
     if append {
         source.set_value(format!("{} {url}", source.value()).trim());
     } else {
@@ -284,20 +326,145 @@ fn choose(ty: &str, url: &str, name: &str) -> Result {
     focus(&block)
 }
 
+fn slot(button: &Element) -> Result<usize> {
+    button
+        .get_attribute("data-slot")
+        .and_then(|i| i.parse().ok())
+        .ok_or_else(|| JsValue::from_str("Missing media position"))
+}
+
+pub fn manage(button: &Element, action: &str) -> Result {
+    let Some(block) = button.closest(".unit")? else {
+        return Ok(());
+    };
+    let index = slot(button)?;
+    if action == "replace" {
+        dialog("library").set_attribute("data-slot", &index.to_string())?;
+        library("replace", &block)
+    } else {
+        change_item(&block, index, action, "")
+    }
+}
+
+pub fn caption(block: &Element, input: &HtmlInputElement) -> Result {
+    let index = slot(input)?;
+    let value = input.value();
+    let body = text(block).value();
+    let mut labels = body.split('\n').collect::<Vec<_>>();
+    if labels.len() <= index {
+        labels.resize(index + 1, "");
+    }
+    labels[index] = &value;
+    text(block).set_value(labels.join("\n").trim_end_matches('\n'));
+    Ok(())
+}
+
+// URLs and captions occupy the same positions in the public block format.
+fn change_item(block: &Element, index: usize, action: &str, replacement: &str) -> Result {
+    let input = source(block);
+    let links = input.value();
+    let mut urls = links.split_whitespace().collect::<Vec<_>>();
+    if index >= urls.len() {
+        return Ok(());
+    }
+    let body = text(block).value();
+    let mut captions = body.split('\n').collect::<Vec<_>>();
+    if captions.len() < urls.len() {
+        captions.resize(urls.len(), "");
+    }
+    match action {
+        "replace" => urls[index] = replacement,
+        "remove" => {
+            urls.remove(index);
+            captions.remove(index);
+        }
+        "earlier" | "later" => {
+            let other = if action == "earlier" {
+                index.saturating_sub(1)
+            } else {
+                index + 1
+            };
+            if other >= urls.len() || other == index {
+                return Ok(());
+            }
+            urls.swap(index, other);
+            captions.swap(index, other);
+        }
+        _ => return Ok(()),
+    }
+    history::checkpoint();
+    input.set_value(&urls.join(" "));
+    if action != "replace" {
+        text(block).set_value(captions.join("\n").trim_end_matches('\n'));
+    }
+    preview(block)?;
+    focus(block)?;
+    outline()
+}
+
+fn item_controls(container: &Element, index: usize, count: usize) -> Result<Element> {
+    let controls = document().create_element("div")?;
+    for (action, symbol) in [
+        ("earlier", "↑"),
+        ("later", "↓"),
+        ("replace", ""),
+        ("remove", "×"),
+    ] {
+        let button = document().create_element("button")?;
+        let label = container
+            .get_attribute(&format!("data-{action}"))
+            .unwrap_or_default();
+        button.set_attribute("type", "button")?;
+        button.set_attribute("data-media", action)?;
+        button.set_attribute("data-slot", &index.to_string())?;
+        button.set_attribute("aria-label", &format!("{label} {}", index + 1))?;
+        button.set_attribute("title", &label)?;
+        button.set_text_content(Some(if symbol.is_empty() { &label } else { symbol }));
+        if (action == "earlier" && index == 0) || (action == "later" && index + 1 == count) {
+            button.set_attribute("disabled", "")?;
+        }
+        controls.append_child(&button)?;
+    }
+    Ok(controls)
+}
+
 pub fn preview(block: &Element) -> Result {
     let Some(container) = block.query_selector(".media-preview")? else {
         return Ok(());
     };
     container.set_text_content(None);
-    let tag = match kind(block).value().as_str() {
-        "image" | "cover" | "gallery" | "media-text" => "img",
-        "audio" | "playlist" => "audio",
+    let links = source(block).value();
+    let collection = multiple(block);
+    if let Some(pick) = block.query_selector(".pick-media")? {
+        let key = if collection || links.is_empty() {
+            "data-add"
+        } else {
+            "data-replace"
+        };
+        pick.set_text_content(pick.get_attribute(key).as_deref());
+    }
+    let tag = match media_kind(block) {
+        "image" => "img",
+        "audio" => "audio",
         "video" => "video",
         _ => return Ok(()),
     };
-    let input: HtmlInputElement = field(block, "block_url");
-    for url in input.value().split_whitespace().take(32) {
-        if !url.starts_with("/media/") && !url.starts_with("https://") {
+    let count = links.split_whitespace().count();
+    let body = text(block).value();
+    let previewable = |url: &str| url.starts_with("/media/") || url.starts_with("https://");
+    // Raw URLs and lines stay editable for large or external imports.
+    let cards = collection
+        && count > 0
+        && count <= 32
+        && links.split_whitespace().all(previewable)
+        && body.lines().count() <= count
+        && !by_id("editor").has_attribute("data-source");
+    if collection {
+        text(block).set_hidden(cards);
+    }
+    let labels = body.split('\n').chain(std::iter::repeat(""));
+    for (index, (url, label)) in links.split_whitespace().zip(labels).take(32).enumerate() {
+        if !previewable(url) {
             continue;
         }
         let media = document().create_element(tag)?;
@@ -311,7 +478,32 @@ pub fn preview(block: &Element) -> Result {
             media.set_attribute("controls", "")?;
             media.set_attribute("preload", "metadata")?;
         }
-        container.append_child(&media)?;
+        if collection {
+            let item = document().create_element("div")?;
+            item.append_child(&media)?;
+            if cards {
+                let input: HtmlInputElement = document().create_element("input")?.unchecked_into();
+                let key = if tag == "img" {
+                    "data-caption"
+                } else {
+                    "data-title"
+                };
+                let name = container.get_attribute(key).unwrap_or_default();
+                input.set_attribute("aria-label", &format!("{name} {}", index + 1))?;
+                input.set_attribute("dir", "auto")?;
+                input.set_attribute("data-caption", "")?;
+                input.set_attribute("data-slot", &index.to_string())?;
+                input.set_placeholder(&name);
+                input.set_value(label);
+                item.append_child(&input)?;
+            }
+            let tools = item_controls(&container, index, count)?;
+            item.append_child(&tools)?;
+            container.append_child(&item)?;
+        } else {
+            container.append_child(&media)?;
+            break;
+        }
     }
     Ok(())
 }

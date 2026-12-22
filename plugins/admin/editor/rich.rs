@@ -44,6 +44,8 @@ pub fn show(block: &Element) {
     view.set_hidden(!visual);
     if visual {
         view.set_inner_html(&inline::render(&text(block).value()));
+    } else {
+        view.set_text_content(None);
     }
 }
 

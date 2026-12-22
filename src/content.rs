@@ -256,8 +256,14 @@ impl Block {
                         }
                     },
                     "gallery"=>div.gallery{
-                        @for src in self.url.split_whitespace().filter(|s|safe_link(s)){
-                            img loading="lazy" src=(src) alt=(self.alt);
+                        @let captions = self.text.split('\n').chain(std::iter::repeat(""));
+                        @for (src,caption) in self.url.split_whitespace().zip(captions) {
+                            @if safe_link(src) {
+                                figure {
+                                    img loading="lazy" src=(src) alt=(self.alt);
+                                    @if !caption.is_empty() { figcaption{(inline(caption))} }
+                                }
+                            }
                         }
                     },
                     "video"=>@if let Some(src)=dest {

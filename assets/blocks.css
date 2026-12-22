@@ -38,4 +38,5 @@
 .rustle-blocks .tabs input:checked+label{border-color:currentColor}
 .rustle-blocks .tabs section{display:none;order:1;flex-basis:100%}
 .rustle-blocks .tabs input:checked+label+section{display:block}
+.rustle-blocks .gallery figure{margin:0;min-width:0}
 .rustle-blocks .playlist audio{display:block;margin-block:.6em}

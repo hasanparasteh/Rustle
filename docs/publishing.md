@@ -38,7 +38,17 @@ it. The regular HTML form remains usable for simple edits.
 | Duplicate | Shift + Ctrl/⌘ + D |
 | Move a block | Shift + Ctrl/⌘ + Up or Down |
 | List view and multiple selection | Shift + Ctrl/⌘ + O |
+| Insert before or after | Ctrl/⌘ + Alt + T or Y |
+| Paragraph or heading | Ctrl/⌘ + Alt + 0 to 6 |
+| Copy or paste styles | Ctrl/⌘ + Alt + C or V |
+| Remove block | Shift + Alt + Z |
+| Markdown mode or fullscreen | Ctrl/⌘ + Shift + Alt + M or F |
+| Focus the block toolbar | Alt + F10 |
+| Show shortcuts | Shift + Alt + H |
 | Save | Ctrl/⌘ + S |
+
+Start a paragraph with `##`, `>`, `-`, `1.` or `[]` and press Space to turn it into
+a heading, quote, list or checklist. The block picker accepts arrow keys and Enter.
 
 Use the block menu for styles, custom anchors and position locking. The list
 view moves, duplicates and removes selected blocks together. Editor preferences
@@ -64,7 +74,11 @@ Choose **Upload** or drop files into the editor. Images, video, audio and
 downloadable files are stored in [RustFS](operations.md#rustfs). Paste an image
 into a visual block or choose an existing file in **Media**. Use **Link** to
 attach a file to selected text in both visual and Markdown mode. Text also
-supports direct `mailto:` and `tel:` links. Give images alternative text before
+supports direct `mailto:` and `tel:` links. Use **Replace** to change a file
+without losing the block's formatting. Gallery and playlist cards let you edit
+captions, reorder or remove items. Removing an item keeps the original in RustFS.
+Markdown mode stores the URLs separated by spaces and one caption per line.
+Collections above 32 items use the source fields. Give images alternative text before
 publishing. Wait for the upload to finish before saving.
 The limit is 64 MiB per file. The adapter buffers each file in memory and supports
 single-range responses for playback. Links are public. Active document formats

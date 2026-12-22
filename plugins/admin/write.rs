@@ -143,14 +143,21 @@ fn block_controls(block: &Block) -> Markup {
                     }
                     label{(t("HTML anchor")) input name="block_anchor" value=(block.anchor) maxlength="128";}
                     label{input type="checkbox" name="block_locked" checked[block.locked];(t("Lock position"))}
+                    button type="button" data-do="before"{(t("Insert before"))}
+                    button type="button" data-do="after"{(t("Insert after"))}
+                    button type="button" data-do="copy-style"{(t("Copy styles"))}
+                    button type="button" data-do="paste-style"{(t("Paste styles"))}
                 }
             }
             input.question name="block_label" value=(block.label) placeholder=(t("Label"))
                 data-label=(t("Label")) data-image=(t("Image link")) data-cite=(t("Citation")) aria-label=(t("Label"));
             input.source name="block_url" value=(block.url) placeholder=(t("Link")) aria-label=(t("Link")) dir="ltr";
             input.alternative name="block_alt" value=(block.alt) placeholder=(t("Alternative text")) aria-label=(t("Alternative text"));
-            button.pick-media type="button" data-do="library"{"+ " (t("Media"))}
-            div.media-preview {}
+            button.pick-media type="button" data-do="pick" data-add=(t("Add media"))
+                data-replace=(t("Replace")) { (t("Add media")) }
+            div.media-preview data-earlier=(t("Move earlier")) data-later=(t("Move later"))
+                data-remove=(t("Remove from block")) data-replace=(t("Replace"))
+                data-caption=(t("Caption")) data-title=(t("Track title")) {}
             div.table-editor hidden {
                 div.sheet { table {} }
                 div.tools {
@@ -248,7 +255,7 @@ fn editor(
                                             data-max=(crate::media::MAX_UPLOAD)
                                             data-limit=(t("Choose one file up to 64 MiB."))
                                             data-store=(t("Check RustFS configuration and bucket permissions."))
-                                            data-image=(t("Choose an image"))
+                                            data-mismatch=(t("Choose a file of the same type."))
                                             data-stored=(t("File saved to Media. Choose where to insert it."))
                                             data-busy=(t("Wait for the upload to finish.")) {}
                                     }
@@ -269,7 +276,7 @@ fn editor(
                                         label{input type="checkbox" data-mode=(id);(t(label))}
                                     }
                                     button type="button" data-do="fullscreen" {(t("Fullscreen"))}
-                                    p{(t("Shortcuts")) " · " "Ctrl/⌘ B, I, K, Z, S · /"}
+                                    button type="button" data-do="shortcuts" {(t("Shortcuts"))}
                                 }
                             }
                             (versions)
@@ -322,6 +329,26 @@ fn editor(
                         p { (t("Anyone with the link can open an uploaded file.")) }
                         small #picker-status role="status" {}
                         div.media-grid #library-items {}
+                    }
+                    dialog #shortcuts aria-labelledby="shortcuts-heading" {
+                        div.bar {
+                            h2 #shortcuts-heading { (t("Shortcuts")) }
+                            button type="button" data-do="close" aria-label=(t("Close")) { "×" }
+                        }
+                        @for (label, keys) in [
+                            ("Add block","/"), ("Bold","Ctrl/⌘ B"), ("Italic","Ctrl/⌘ I"),
+                            ("Underline","Ctrl/⌘ U"), ("Link","Ctrl/⌘ K"), ("Unlink","Ctrl/⌘ ⇧ K"),
+                            ("Heading","Ctrl/⌘ Alt 1–6"), ("Paragraph","Ctrl/⌘ Alt 0"),
+                            ("Insert before","Ctrl/⌘ Alt T"), ("Insert after","Ctrl/⌘ Alt Y"),
+                            ("Duplicate","Ctrl/⌘ ⇧ D"), ("Remove","⇧ Alt Z"),
+                            ("Move up","Ctrl/⌘ ⇧ ↑"), ("Move down","Ctrl/⌘ ⇧ ↓"),
+                            ("Copy styles","Ctrl/⌘ Alt C"), ("Paste styles","Ctrl/⌘ Alt V"),
+                            ("List view","Ctrl/⌘ ⇧ O"), ("Block tools","Alt F10"),
+                            ("Markdown mode","Ctrl/⌘ ⇧ Alt M"), ("Fullscreen","Ctrl/⌘ ⇧ Alt F"),
+                            ("Undo","Ctrl/⌘ Z"), ("Redo","Ctrl/⌘ ⇧ Z"), ("Save","Ctrl/⌘ S"), ("Shortcuts","⇧ Alt H")
+                        ] {
+                            div {span { (t(label)) } kbd dir="ltr" { (keys) }}
+                        }
                     }
                     dialog #inserter {
                         div.bar {

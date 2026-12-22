@@ -3,6 +3,55 @@ import { copyFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 
+async function checkBlockTools(p) {
+  const keys = shortcut => p.keyboard.press(shortcut);
+  const blocks = p.locator(".unit");
+  await blocks.last().locator(".rich:visible,textarea:visible").first().click();
+  await keys("Control+Alt+y");
+  await p.keyboard.type("## ");
+  assert.equal(await blocks.last().getAttribute("data-kind"), "h2");
+  await keys("Control+Alt+0");
+  await keys("Control+/");
+  await p.fill("#find-block", "Table");
+  await keys("ArrowDown");
+  await keys("Enter");
+  const cell = p.locator(".sheet input").first();
+  await cell.fill("شهر 🙂");
+  await cell.selectText();
+  await keys("Control+b");
+  assert.equal(await cell.inputValue(), "**شهر 🙂**");
+  await blocks.last().locator("[data-table=column]").click();
+  assert.equal(await p.locator(".sheet input").count(), 6);
+
+  await p.click("#add");
+  await p.click("#my-patterns summary");
+  await p.fill("#pattern-name", "Locations");
+  await p.click("#save-pattern");
+  await p.click("[data-apply-pattern]");
+  assert.equal(await p.locator(".sheet input").count(), 12);
+  await p.click("#undo");
+  assert.equal(await p.locator(".sheet input").count(), 6);
+
+  if (!process.env.RUSTLE_S3_ENDPOINT) return;
+  await p.click("#add");
+  await p.click("[data-insert=gallery]");
+  const gallery = p.locator(".unit[data-kind=gallery]");
+  await p.locator("#upload").setInputFiles(["../../site/preview.png","../../site/preview.png"]);
+  await p.waitForSelector("#editor:not([aria-busy])");
+  const captions = gallery.locator("input[data-caption]");
+  await captions.first().fill("One");
+  await captions.last().fill("Two");
+  const urls = () => gallery.locator("[name=block_url]").inputValue();
+  const [one, two] = (await urls()).split(" ");
+  await gallery.locator("[data-media=earlier]").last().click();
+  assert.equal(await urls(), two + " " + one);
+  assert.equal(await captions.first().inputValue(), "Two");
+  await gallery.locator("[data-media=remove]").last().click();
+  assert.equal(await urls(), two);
+  await p.click("#undo");
+  assert.equal(await urls(), two + " " + one);
+}
+
 export async function testAdmin(browser, api, site, token, root) {
   const p = await browser.newPage();
   const errors = [];
@@ -127,6 +176,7 @@ export async function testAdmin(browser, api, site, token, root) {
     await p.locator("#library-items button[data-name=LICENSE]").first().click();
     assert.match(await text.first().locator("a").getAttribute("href"), /^\/media\//);
   }
+  await checkBlockTools(p);
   await p.click("#seo-inspector>summary");
   await p.fill("[name=seo_focus]", "سلام");
   await p.click("[data-do=suggest]");
@@ -148,6 +198,10 @@ export async function testAdmin(browser, api, site, token, root) {
   const published = await (await fetch(site + "/posts/writing")).text();
   assert.match(published,/<strong>سلام 🙂 world<\/strong>/);
   assert.match(published,/<em>Heading<\/em>/);
+  assert.match(published,/<th><strong>شهر 🙂<\/strong><\/th>/);
+  if (process.env.RUSTLE_S3_ENDPOINT) {
+    assert.match(published, /<figcaption>Two<\/figcaption>.*<figcaption>One<\/figcaption>/s);
+  }
   await p.click("a.row");
   await ready();
   await p.fill("#title","New headline");

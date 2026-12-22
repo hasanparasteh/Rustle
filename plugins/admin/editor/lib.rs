@@ -15,6 +15,8 @@ use list::outline;
 mod inline;
 mod media;
 mod rich;
+mod shortcuts;
+mod source;
 mod table;
 
 use std::cell::RefCell;
@@ -29,6 +31,7 @@ type Result<T = ()> = std::result::Result<T, JsValue>;
 thread_local! {
     static ACTIVE:RefCell<Option<Element>>=const{RefCell::new(None)};
     static DRAGGED:RefCell<Option<Element>>=const{RefCell::new(None)};
+    static STYLES:RefCell<Option<(String, String)>>=const{RefCell::new(None)};
 }
 
 fn document() -> Document {
@@ -68,7 +71,9 @@ fn active() -> Element {
 }
 fn focus(block: &Element) -> Result {
     ACTIVE.set(Some(block.clone()));
-    if let Some(input) = block.query_selector(".table-editor:not([hidden]) input")? {
+    if let Some(input) =
+        block.query_selector(".table-editor:not([hidden]) input, .media-preview [data-caption]")?
+    {
         input.unchecked_into::<HtmlInputElement>().focus()
     } else if rich::enabled(block) {
         rich::surface(block).focus()
@@ -96,7 +101,7 @@ fn sync(block: &Element) -> Result {
         "custom-field" => "data-field",
         "definition" | "accordion" | "tabs" => "data-pair",
         "list" | "ordered" | "checklist" | "navigation" | "footnotes" | "grid" | "stack"
-        | "row" | "social" | "playlist" | "buttons" => "data-items",
+        | "row" | "social" | "playlist" | "gallery" | "buttons" => "data-items",
         "site-title" | "site-logo" | "site-description" | "post-title" | "post-author"
         | "post-excerpt" | "post-image" | "post-date" | "word-count" | "toc" | "rule"
         | "page-break" | "spacer" => "data-dynamic",
@@ -205,45 +210,32 @@ fn filter_choices(query: &str) -> Result {
     Ok(())
 }
 
-fn format(block: &Element, action: &str, href: &str) -> Result {
+fn format(block: &Element, action: &str) -> Result {
     if rich::enabled(block) {
-        return rich::apply(block, action, None);
+        rich::apply(block, action, None)
+    } else {
+        source::Selection::capture(block)?.apply(action, "")
     }
-    let editor = text(block);
-    let start = editor.selection_start()?.unwrap_or_default();
-    let end = editor.selection_end()?.unwrap_or(start);
-    // Browser selections are UTF-16 offsets, including when writing emoji.
-    let utf16 = editor.value().encode_utf16().collect::<Vec<_>>();
-    let mut selected = String::from_utf16_lossy(&utf16[start as usize..end as usize]);
-    if action == "link" && selected.is_empty() {
-        selected.push_str(href);
-    }
-    let (left, right) = match action {
-        "bold" => ("**", "**".into()),
-        "italic" => ("*", "*".into()),
-        "strike" => ("~~", "~~".into()),
-        "underline" => ("<u>", "</u>".into()),
-        "highlight" => ("<mark>", "</mark>".into()),
-        "sup" => ("^", "^".into()),
-        "sub" => ("~", "~".into()),
-        "code" => ("`", "`".into()),
-        "link" => ("[", format!("]({})", inline::destination(href))),
-        _ => return Ok(()),
-    };
-    history::checkpoint();
-    editor.set_range_text_with_start_and_end(&format!("{left}{selected}{right}"), start, end)?;
-    editor.focus()?;
-    let shift = left.len() as u32;
-    editor.set_selection_range(
-        start + shift,
-        start + shift + selected.encode_utf16().count() as u32,
-    )
 }
 
 fn action(name: &str, block: Element) -> Result {
     match name {
         "add" => return show_picker(),
         "suggest" => return insights::suggest(),
+        "shortcuts" => return dialog("shortcuts").show_modal(),
+        "copy-style" | "paste-style" => {
+            let style: HtmlSelectElement = field(&block, "block_style");
+            let align: HtmlSelectElement = field(&block, "block_align");
+            if name == "copy-style" {
+                STYLES.set(Some((style.value(), align.value())));
+            } else if let Some((new_style, new_align)) = STYLES.with_borrow(Clone::clone) {
+                history::checkpoint();
+                style.set_value(&new_style);
+                align.set_value(&new_align);
+                sync(&block)?;
+            }
+            return focus(&block);
+        }
         "fullscreen" => {
             if document().fullscreen_element().is_some() {
                 document().exit_fullscreen();
@@ -263,15 +255,17 @@ fn action(name: &str, block: Element) -> Result {
             for block in units() {
                 rich::show(&block);
                 table::show(&block)?;
+                media::preview(&block)?;
             }
             return focus(&block);
         }
         "close" => {
             dialog("inserter").close();
             dialog("library").close();
+            dialog("shortcuts").close();
             return Ok(());
         }
-        "library" | "featured" | "link" | "seo_socialImage" | "seo_xImage" => {
+        "library" | "pick" | "featured" | "link" | "seo_socialImage" | "seo_xImage" => {
             return media::library(name, &block);
         }
         "apply-link" => return media::apply_link(),
@@ -282,21 +276,29 @@ fn action(name: &str, block: Element) -> Result {
             return outline();
         }
         "up" | "down" | "remove" if locked(&block) => return Ok(()),
-        "up" | "down" | "remove" | "duplicate" => history::checkpoint(),
-        _ => return format(&block, name, ""),
+        "up" | "down" | "remove" | "duplicate" | "before" | "after" => history::checkpoint(),
+        _ => return format(&block, name),
     }
     let previous = block.previous_element_sibling();
     let next = block.next_element_sibling();
     let mut selected = block.clone();
     match name {
         "up" => {
-            if let Some(row) = previous {
+            if let Some(row) = previous.filter(|row| !locked(row)) {
                 row.before_with_node_1(&block)?
             }
         }
         "down" => {
-            if let Some(row) = next {
+            if let Some(row) = next.filter(|row| !locked(row)) {
                 row.after_with_node_1(&block)?
+            }
+        }
+        "before" | "after" => {
+            selected = blank(&block, "paragraph")?;
+            if name == "before" {
+                block.before_with_node_1(&selected)?;
+            } else {
+                block.after_with_node_1(&selected)?;
             }
         }
         "duplicate" => {
@@ -323,6 +325,8 @@ fn click(target: &Element) -> Result {
         patterns::change(target)?;
     } else if let Some(name) = target.get_attribute("data-apply-pattern") {
         patterns::insert(&name)?;
+    } else if let Some(operation) = target.get_attribute("data-media") {
+        media::manage(target, &operation)?;
     } else if let Some(operation) = target.get_attribute("data-table") {
         table::edit(&active(), &operation)?;
     } else if let Some(path) = target.get_attribute("data-related") {
@@ -352,114 +356,6 @@ fn click(target: &Element) -> Result {
         media::select(&item)?;
     } else if let Some(name) = target.get_attribute("data-do") {
         action(&name, target.closest(".unit")?.unwrap_or_else(active))?;
-    }
-    Ok(())
-}
-
-fn keydown(key: &KeyboardEvent, target: &Element) -> Result {
-    if key.is_composing() {
-        return Ok(());
-    }
-    let command = key.meta_key() || key.ctrl_key();
-    let name = key.key();
-    if command && name == "/" {
-        key.prevent_default();
-        return show_picker();
-    }
-    if command && key.shift_key() && name.eq_ignore_ascii_case("o") {
-        key.prevent_default();
-        return action("outline", active());
-    }
-    if command && name.eq_ignore_ascii_case("s") {
-        key.prevent_default();
-        if target.closest("dialog")?.is_some() || media::busy() {
-            return Ok(());
-        }
-        if let Some(save) = by_id("editor").query_selector("[value=save]")? {
-            save.unchecked_into::<HtmlElement>().click();
-        }
-    }
-    if target.has_attribute("data-column") && name == "Enter" {
-        key.prevent_default();
-        return table::edit(&active(), "row");
-    }
-    if target.id() == "pattern-name" && name == "Enter" {
-        key.prevent_default();
-        return patterns::change(&by_id("save-pattern"));
-    }
-    if target.id() == "href" && name == "Enter" {
-        key.prevent_default();
-        return media::apply_link();
-    }
-    if target.id() == "find-block" && name == "Enter" {
-        key.prevent_default();
-        if let Some(choice) = by_id("choices").query_selector("button:not([hidden])")? {
-            click(&choice)?
-        }
-    }
-    let Some(block) = target.closest(".unit")? else {
-        return Ok(());
-    };
-    let visual = target.closest(".rich")?.is_some();
-    if !visual && !target.is_instance_of::<HtmlTextAreaElement>() {
-        return Ok(());
-    }
-    let editor = text(&block);
-    if command {
-        let action_name = match name.to_ascii_lowercase().as_str() {
-            "b" => "bold",
-            "i" => "italic",
-            "u" => "underline",
-            "k" if key.shift_key() => "unlink",
-            "k" => "link",
-            "d" if key.shift_key() => "duplicate",
-            "z" if key.shift_key() => "redo",
-            "z" => "undo",
-            "y" => "redo",
-            "arrowup" if key.shift_key() => "up",
-            "arrowdown" if key.shift_key() => "down",
-            _ => return Ok(()),
-        };
-        key.prevent_default();
-        return action(action_name, block);
-    }
-    if name == "/" && editor.value().is_empty() {
-        key.prevent_default();
-        return show_picker();
-    }
-    if name == "Backspace"
-        && editor.value().is_empty()
-        && block.previous_element_sibling().is_some()
-    {
-        key.prevent_default();
-        return action("remove", block);
-    }
-    if visual && name == "Enter" {
-        key.prevent_default();
-        if key.shift_key() {
-            return rich::insert(&block, "\n");
-        }
-        return rich::split(&block);
-    }
-    if name == "Enter"
-        && !key.shift_key()
-        && matches!(
-            kind(&block).value().as_str(),
-            "paragraph" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "quote"
-        )
-    {
-        key.prevent_default();
-        history::checkpoint();
-        let start = editor.selection_start()?.unwrap_or_default() as usize;
-        let end = editor.selection_end()?.unwrap_or_default() as usize;
-        let value = editor.value().encode_utf16().collect::<Vec<_>>();
-        let new = blank(&block, "paragraph")?;
-        editor.set_value(&String::from_utf16_lossy(&value[..start]));
-        text(&new).set_value(&String::from_utf16_lossy(&value[end..]));
-        block.after_with_node_1(&new)?;
-        focus(&new)?;
-        text(&new).set_selection_range(0, 0)?;
-        outline()?;
     }
     Ok(())
 }
@@ -512,13 +408,17 @@ fn dispatch(event: Event) -> Result {
             }
         }
         "input" if target.has_attribute("data-column") => table::edit(&active(), "")?,
-        "change" if target.has_attribute("data-column") => {}
+        "input" if target.has_attribute("data-caption") => {
+            media::caption(&active(), target.unchecked_ref())?
+        }
+        "change" if target.has_attribute("data-column") || target.has_attribute("data-caption") => {
+        }
         "input" if target.closest(".rich")?.is_some() => {
             if let Some(block) = unit {
                 rich::update(&block);
             }
         }
-        "keydown" => keydown(event.unchecked_ref(), &target)?,
+        "keydown" => shortcuts::keydown(event.unchecked_ref(), &target)?,
         "beforeinput" if unit.is_some() => history::before_edit(),
         "input" if target.id() == "find-block" => {
             filter_choices(

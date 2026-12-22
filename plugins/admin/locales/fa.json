@@ -397,6 +397,19 @@
     "Number of entries (1–50)": "تعداد موارد (۱ تا ۵۰)",
     "One per line": "هر مورد در یک سطر",
     "Title | Content": "عنوان | محتوا",
-    "Shown in preview": "نمایش در پیش‌نمایش"
+    "Shown in preview": "نمایش در پیش‌نمایش",
+    "Replace": "جایگزینی",
+    "Move earlier": "انتقال به قبل",
+    "Move later": "انتقال به بعد",
+    "Remove from block": "حذف از بلوک",
+    "Add media": "افزودن رسانه",
+    "Choose a file of the same type.": "فایلی از همان نوع انتخاب کن.",
+    "Caption": "زیرنویس",
+    "Track title": "عنوان قطعه",
+    "Copy styles": "کپی سبک",
+    "Paste styles": "جای‌گذاری سبک",
+    "Insert before": "افزودن قبل",
+    "Insert after": "افزودن بعد",
+    "Heading": "تیتر"
   }
 }

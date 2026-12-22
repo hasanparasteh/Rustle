@@ -34,6 +34,8 @@ fn store(block: &Element, rows: &[Vec<String>]) {
 pub fn show(block: &Element) -> Result {
     let container = grid(block);
     container.set_hidden(true);
+    let table = container.query_selector("table")?.unwrap();
+    table.set_text_content(None);
     if kind(block).value() != "table" || by_id("editor").has_attribute("data-source") {
         return Ok(());
     }
@@ -46,8 +48,6 @@ pub fn show(block: &Element) -> Result {
     if width.saturating_mul(data.len()) > 1000 {
         return Ok(());
     }
-    let table = container.query_selector("table")?.unwrap();
-    table.set_text_content(None);
     let doc = document();
     for (r, row) in data.iter_mut().enumerate() {
         row.resize(width, String::new());
