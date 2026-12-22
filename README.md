@@ -1,6 +1,6 @@
 # ![Rustle](assets/logo.svg)
 
-[Quick start](#run) · [Admin](#optional-admin-panel) · [Themes](#themes) · [Contributing](CONTRIBUTION.md)
+[Website](https://hasanparasteh.github.io/Rustle/) · [Quick start](#run) · [Admin](#optional-admin-panel) · [Themes](#themes) · [Contributing](CONTRIBUTION.md)
 
 A headless CMS for posts and pages. One Rust binary serves JSON. SQLite is the default.
 Themes run separately, so the API needs no JavaScript runtime.

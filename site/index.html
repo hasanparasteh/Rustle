@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rustle — Minimal headless CMS in Rust for blogs and pages</title>
+    <meta
+      name="description"
+      content="Self-host your blog or website with Rustle. One Rust binary serves a JSON API with SQLite by default, an optional admin panel, and four frontend themes."
+    />
+    <meta name="theme-color" content="#101012" />
+    <link rel="canonical" href="https://hasanparasteh.github.io/Rustle/" />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="assets/manrope.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="site.css" />
+    <link rel="sitemap" href="sitemap.xml" type="application/xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://hasanparasteh.github.io/Rustle/" />
+    <meta property="og:title" content="Rustle — A headless CMS in Rust" />
+    <meta
+      property="og:description"
+      content="Publish posts and pages from one self-hosted binary. Choose your database, plugins and frontend."
+    />
+    <meta property="og:image" content="https://hasanparasteh.github.io/Rustle/preview.png" />
+    <meta property="og:image:alt" content="Rustle CMS with its three-layer content model" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareSourceCode",
+        "name": "Rustle",
+        "url": "https://hasanparasteh.github.io/Rustle/",
+        "description": "A self-hosted headless CMS for posts and pages.",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": ["Linux", "macOS", "Windows"],
+        "programmingLanguage": "Rust",
+        "codeRepository": "https://github.com/hasanparasteh/Rustle",
+        "license": "https://github.com/hasanparasteh/Rustle/blob/main/LICENSE"
+      }
+    </script>
+    <script defer src="site.js"></script>
+  </head>
+  <body id="top">
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="0"
+      height="0"
+      aria-hidden="true"
+      style="position: absolute"
+    >
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" /></symbol>
+      <symbol id="box" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10" /></symbol>
+      <symbol id="layers" viewBox="0 0 24 24">
+        <path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5" />
+      </symbol>
+      <symbol id="braces" viewBox="0 0 24 24">
+        <path
+          d="M9 3H7q-2 0-2 2v4q0 3-3 3 3 0 3 3v4q0 2 2 2h2m6 0h2q2 0 2-2v-4q0-3 3-3-3 0-3-3V5q0-2-2-2h-2M14 8l-4 8"
+        />
+      </symbol>
+      <symbol id="terminal" viewBox="0 0 24 24">
+        <rect x="2" y="4" width="20" height="16" rx="3" />
+        <path d="m6 9 3 3-3 3m6 0h5" />
+      </symbol>
+      <symbol id="github" viewBox="0 0 24 24">
+        <path
+          d="M8 21v-3c-4 1-4-2-6-3m14 6v-4c0-1-.3-2-1-2.5 4-.5 6-2 6-6 0-1.6-.6-2.8-1.5-3.6.1-.7.3-2-.2-3-1.6 0-3 .8-4 1.4a14 14 0 0 0-6.6 0c-1-.6-2.4-1.4-4-1.4-.5 1-.3 2.3-.2 3C3.6 5.7 3 7 3 8.5c0 4 2 5.5 6 6-.7.5-1 1.5-1 2.5v1"
+        />
+      </symbol>
+    </svg>
+    <header>
+      <div class="wrap bar">
+        <a class="brand" href="#top" aria-label="Rustle home"
+          ><img src="assets/favicon.svg" width="40" height="40" alt="" /><span
+            >Rustle<small>Headless CMS</small></span
+          ></a
+        >
+        <nav id="nav" aria-label="Main">
+          <a href="#overview"
+            ><svg><use href="#box" /></svg>Overview</a
+          >
+          <a href="#features"
+            ><svg><use href="#layers" /></svg>Features</a
+          >
+          <a href="#api"
+            ><svg><use href="#braces" /></svg>API</a
+          >
+          <a href="#install"
+            ><svg><use href="#terminal" /></svg>Install</a
+          >
+        </nav>
+        <div class="actions">
+          <a class="button source" href="https://github.com/hasanparasteh/Rustle"
+            ><svg><use href="#github" /></svg>GitHub</a
+          >
+          <a class="button bright" href="#install"
+            >Get started <svg><use href="#arrow" /></svg
+          ></a>
+          <button id="menu" aria-label="Navigation" aria-expanded="false" aria-controls="nav">
+            <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="frame hero" id="overview">
+        <div class="intro">
+          <a class="badge" href="https://github.com/hasanparasteh/Rustle/blob/main/LICENSE"
+            ><i></i>Source available · MITNC</a
+          >
+          <h1>
+            A minimal<br />
+            <em>headless</em><br />
+            CMS in Rust.
+          </h1>
+          <p>
+            Publish posts and pages from a single binary. Rustle serves your content as JSON and leaves the
+            frontend to you.
+          </p>
+          <div class="actions">
+            <a class="button bright" href="#install"
+              >Run Rustle <svg><use href="#terminal" /></svg
+            ></a>
+            <a class="button" href="https://github.com/hasanparasteh/Rustle#readme"
+              >Read docs <svg><use href="#arrow" /></svg
+            ></a>
+          </div>
+          <div class="duo">
+            <div>
+              <span class="orb"></span>
+              <h2>SQLite by default</h2>
+              <p>Start with a local file. No database server required.</p>
+            </div>
+            <div>
+              <span class="orb"></span>
+              <h2>Optional admin</h2>
+              <p>Use the API directly or edit in your browser.</p>
+            </div>
+          </div>
+        </div>
+        <div class="visual">
+          <div class="screen">
+            <canvas
+              id="model"
+              aria-label="Animated diagram of content flowing through storage, the Rust API and a frontend"
+            ></canvas>
+            <div class="caption"><i></i>Content flow</div>
+            <button id="motion" aria-label="Pause animations" title="Pause animations" hidden>
+              <svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" /></svg>
+            </button>
+            <div class="chip request">
+              <small>API request</small><code><b>GET</b> /posts</code
+              ><span class="wave" aria-hidden="true"></span>
+            </div>
+            <div class="chip response">
+              <small>Example response</small><code>200 OK</code><span>application/json</span>
+            </div>
+            <div class="chip output">
+              <small>Publishing layers</small>
+              <div>Theme <s></s></div>
+              <div>Rust API <s></s></div>
+              <div>Storage <s></s></div>
+            </div>
+          </div>
+          <dl>
+            <div>
+              <dt>Backend</dt>
+              <dd>Rust</dd>
+            </div>
+            <div>
+              <dt>Protocol</dt>
+              <dd>HTTP</dd>
+            </div>
+            <div>
+              <dt>Format</dt>
+              <dd>JSON</dd>
+            </div>
+            <div>
+              <dt>Hosting</dt>
+              <dd>Self-hosted</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+      <section class="frame" id="features">
+        <div class="pad">
+          <h2>Choose what runs.</h2>
+          <p>Keep the API small. Add a database driver, a writing interface or a theme when you need one.</p>
+        </div>
+        <div class="features">
+          <article>
+            <div class="diagram rings">
+              <svg><use href="#layers" /></svg>
+            </div>
+            <h3>Four database drivers</h3>
+            <p>
+              Use SQLite, PostgreSQL, MySQL or MongoDB. Cargo features decide which drivers ship in your
+              binary.
+            </p>
+          </article>
+          <article>
+            <div class="diagram nodes">
+              <svg><use href="#box" /></svg>
+            </div>
+            <h3>Rust plugins</h3>
+            <p>
+              Transform a post or reject an invalid field before it reaches storage. The included hook counts
+              words.
+            </p>
+          </article>
+          <article>
+            <div class="diagram stacks">
+              <svg><use href="#terminal" /></svg>
+            </div>
+            <h3>Built-in editing</h3>
+            <p>
+              Write drafts, preview changes and publish from the optional admin panel. Unpublished entries
+              stay out of public responses.
+            </p>
+          </article>
+          <article>
+            <div class="diagram cross">
+              <svg><use href="#braces" /></svg>
+            </div>
+            <h3>Your frontend</h3>
+            <p>
+              Connect an existing site or start with React, Vue, Angular or Svelte. Pick browser rendering or
+              server-rendered HTML.
+            </p>
+          </article>
+        </div>
+      </section>
+      <section class="frame split" id="api">
+        <div class="pad">
+          <h2>From post to <em>JSON.</em></h2>
+          <p>Give each entry a slug, a title and a body. Use custom fields for the data your site needs.</p>
+          <a class="text" href="https://github.com/hasanparasteh/Rustle#http"
+            >API reference <svg><use href="#arrow" /></svg
+          ></a>
+        </div>
+        <div class="console">
+          <div class="switch" aria-label="Request examples">
+            <button aria-pressed="true" data-view="read">Read</button
+            ><button aria-pressed="false" data-view="write">Publish</button>
+          </div>
+          <pre id="read"><code><b>GET</b> /posts/first-light
+
+{
+  "slug": "first-light",
+  "title": "First light on the ridge",
+  "body": "The grass caught the sun first.",
+  "published": true,
+  "fields": { "words": 6 }
+}</code></pre>
+          <pre id="write" hidden><code><b>PUT</b> /admin/posts/first-light
+Authorization: Bearer $RUSTLE_TOKEN
+Content-Type: application/json
+
+{
+  "title": "First light on the ridge",
+  "body": "The grass caught the sun first.",
+  "published": true
+}</code></pre>
+        </div>
+      </section>
+      <section class="frame split" id="install">
+        <div class="pad">
+          <h2>Start locally.</h2>
+          <p>
+            With Git, stable Rust and OpenSSL installed, run these commands in a Unix shell. The API listens
+            on <code>127.0.0.1:3000</code>.
+          </p>
+          <a class="text" href="https://github.com/hasanparasteh/Rustle/releases"
+            >GitHub releases <svg><use href="#arrow" /></svg
+          ></a>
+        </div>
+        <div class="console">
+          <div class="switch">
+            <button data-mode="" aria-pressed="true">Headless</button
+            ><button data-mode=" --features admin" aria-pressed="false">With admin</button
+            ><button id="copy" aria-live="polite">Copy</button>
+          </div>
+          <pre><code id="commands">git clone https://github.com/hasanparasteh/Rustle.git
+cd Rustle
+export RUSTLE_TOKEN="$(openssl rand -hex 32)"
+cargo run --release<span id="mode"></span></code></pre>
+          <p id="hint">Read public entries at <code>/posts</code> and <code>/pages</code>.</p>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap frame">
+      <a class="brand" href="#top"><img src="assets/favicon.svg" alt="" width="36" height="36" />Rustle</a
+      ><a href="https://github.com/hasanparasteh/Rustle/blob/main/CONTRIBUTION.md">Contribute</a
+      ><a href="https://github.com/hasanparasteh/Rustle/issues">Issues</a
+      ><a href="https://github.com/hasanparasteh/Rustle/blob/main/LICENSE">MITNC-1.0</a>
+    </footer>
+  </body>
+</html>
