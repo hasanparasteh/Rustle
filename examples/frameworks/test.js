@@ -57,6 +57,15 @@ try {
   }
   const body = "Hello </script><script>window.bad=true</script>";
   await admin("posts/test", {title:"Test & <hi>",body,published:true});
+  const media = process.env.RUSTLE_S3_ENDPOINT ? await admin("media") : [];
+  const cover = media.find(item => item.kind === "image")?.url ?? "/favicon.svg";
+  const blocks = [
+    { type: "paragraph", text: "**سلام**", design: ["font-serif", "bg-paper"] },
+    { type: "image", text: "Cover", url: cover, media: { ratio: "1:1", width: 140 } },
+  ];
+  await admin("pages/formatted", {
+    title: "Formatted", body: blocks.map(b => b.text).join("\n\n"), fields: { blocks }, published: true,
+  });
   const installed = await admin("themes");
   for (const [name, framework] of themes) {
     const info = installed.find(item => item.id === name);
@@ -68,13 +77,26 @@ try {
       p.on("pageerror", console.error);
       const response = await p.goto(site);
       assert.equal(response.status(), 200);
+      if (ssr) assert.equal(await p.locator("[data-renderer]").getAttribute("data-renderer"), framework);
       await p.click('main a[href="/posts/test"]');
       await p.waitForSelector("article");
       assert.equal(await p.locator("article").textContent(), body);
       assert.equal(await p.locator("h1").textContent(), "Test & <hi>");
       assert.equal(await p.evaluate(() => window.bad), undefined);
-      if (ssr) assert.equal(await p.locator("[data-renderer]").getAttribute("data-renderer"), framework);
+      if (framework === "angular") {
+        assert.equal(await p.locator("rustle-root").count(), 0);
+      } else if (ssr) {
+        assert.equal(await p.locator("[data-renderer]").getAttribute("data-renderer"), framework);
+      }
       assert.equal((await fetch(site + "/posts/test")).headers.get("x-rustle-cache"), "hit");
+      await p.goto(site + "/pages/formatted");
+      await p.waitForSelector("article img");
+      assert.equal(await p.locator("article [data-design] strong").innerText(), "سلام");
+      assert.equal(await p.locator("article img").getAttribute("data-ratio"), "1:1");
+      assert.ok(await p.locator("article img").evaluate(async img => {
+        await img.decode();
+        return img.naturalWidth > 0;
+      }));
       await p.close();
       console.log(name, framework, ssr ? "SSR" : "client", "passed");
     }

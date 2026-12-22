@@ -10,11 +10,9 @@ Component({
   selector: "rustle-root",
   standalone: true,
   template: `
-    @if (page.links) {
-      @for (link of page.links; track link.href) {
-        <a [href]="link.href">{{ link.title }}</a>
-      }
-    } @else { <div [innerHTML]="page.html"></div> }`,
+    @for (link of page.links; track link.href) {
+      <a [href]="link.href">{{ link.title }}</a>
+    }`,
 })(Theme);
 
 export async function render(page) {
