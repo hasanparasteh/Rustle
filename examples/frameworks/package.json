@@ -1,0 +1,27 @@
+{
+  "name": "rustle-themes",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "package": "node package.js",
+    "test": "node test.js"
+  },
+  "dependencies": {
+    "@angular/common": "^21.2.28",
+    "@angular/compiler": "^21.2.28",
+    "@angular/core": "^21.2.28",
+    "@angular/platform-browser": "^21.2.28",
+    "@angular/platform-server": "^21.2.28",
+    "esbuild": "^0.28.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "rxjs": "^7.8.2",
+    "svelte": "^5.63.0",
+    "tslib": "^2.9.1",
+    "vue": "^3.5.48"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}

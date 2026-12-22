@@ -1,0 +1,39 @@
+@font-face{font-family:Manrope;src:url(/manrope.woff2) format("woff2");font-weight:200 800;font-display:swap}
+:root{color-scheme:dark;--rule:#28282f;--muted:#a3a3b2;--link:#b4bcff}
+*{box-sizing:border-box}
+body{margin:0 auto;width:min(90%,800px);background:#101012;color:#f5f5fa;font:17px/1.82 Manrope,system-ui,sans-serif}
+header,footer,nav,.entries a,.brand{display:flex;align-items:center}
+header,footer,.entries a,.paging{justify-content:space-between}
+header,footer{padding-block:26px;font-size:15px}
+header{border-bottom:1px solid var(--rule)}
+nav{gap:20px}
+a{color:inherit;text-decoration:none}
+a:hover,a:focus-visible,article a{color:var(--link)}
+.brand{font-size:21px;font-weight:700;letter-spacing:-.04em;gap:10px}
+main{padding:clamp(50px,9vw,100px) 0;min-height:70vh;overflow-wrap:anywhere}
+h1{font-size:clamp(42px,8vw,72px);line-height:1.13;letter-spacing:-.055em;margin:0 0 42px;text-wrap:balance}
+h2,h3,h4{line-height:1.25;letter-spacing:-.035em;margin:1.6em 0 .45em}
+h2{font-size:34px}
+.entries a{border-top:1px solid var(--rule);padding:24px 0;gap:15px;font-size:clamp(18px,3vw,23px);font-weight:550;letter-spacing:-.025em}
+time,small,footer,figcaption,.breadcrumb{font-size:14px;color:var(--muted);font-weight:400;letter-spacing:0}
+time{min-width:max-content}
+.breadcrumb{gap:10px;margin-bottom:24px}
+.paging{margin-top:24px;font-size:14px}
+article{font-size:18px;color:#dddde4}
+article a{text-decoration:underline;text-underline-offset:.2em}
+img,video,audio{max-width:100%;border-radius:8px}
+figure{margin:1.8em 0}figcaption{text-align:center}
+pre,code{font:15px/1.7 ui-monospace,monospace;background:#1a1a1f;border-radius:6px}
+pre{padding:20px;overflow:auto}
+blockquote{border-inline-start:2px solid var(--link);margin:2em 0;padding-inline-start:1.3em;font-style:italic}
+table{width:100%;border-collapse:collapse}
+th,td{border:1px solid var(--rule);padding:8px}
+hr{border:0;border-top:1px solid var(--rule)}
+.gallery,.columns,.media-text{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:16px}
+.gallery img{width:100%;aspect-ratio:4/3;object-fit:cover}
+.button{background:var(--link);padding:10px 18px;border-radius:6px;color:#12121a;text-decoration:none}
+.button:hover{color:#383058}
+.align-center{text-align:center}.align-left{text-align:left}.align-right{text-align:right}
+.align-wide{margin-inline:clamp(-100px,calc(400px - 45vw),0px)}
+.spacer{height:3rem}
+footer{border-top:1px solid var(--rule)}

@@ -8,7 +8,10 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
     services:
       postgres:
         image: postgres:16-alpine
@@ -46,22 +49,56 @@ jobs:
           package-manager-cache: false
       - name: Check formatting and lint
         run: |
-          cargo fmt --check
-          cargo clippy --locked --all-targets --all-features -- -D warnings
-      - name: Test headless defaults
+          rustup target add wasm32-unknown-unknown
+          cargo fmt --all --check
+          cargo fmt --manifest-path plugins/admin/editor/Cargo.toml --check
+          cargo clippy --workspace --locked --all-targets --all-features -- -D warnings
+          cargo clippy --manifest-path plugins/admin/editor/Cargo.toml --locked --target wasm32-unknown-unknown -- -D warnings
+      - name: Test the minimal headless build
         run: |
-          cargo build --locked
+          cargo build --locked --no-default-features --features sqlite
           python3 tests/api.py
       - name: Test all features and storage backends
         run: |
-          cargo test --locked --all-features
+          cargo test --workspace --locked --all-features
+          cargo build --release --locked --target wasm32-unknown-unknown -p reading-time
           cargo build --locked --all-features
           python3 tests/api.py
+          python3 tests/auth.py
+          python3 tests/setup.py
+          python3 tests/extensions.py
+          python3 tests/site.py
           TEST_DATABASE_URL=postgres://postgres:rustle@127.0.0.1:5432/postgres python3 tests/api.py
           TEST_DATABASE_URL=mysql://rustle:rustle@127.0.0.1:3306/rustle python3 tests/api.py
           TEST_DATABASE_URL=mongodb://127.0.0.1:27017/rustle python3 tests/api.py
-      - name: Test admin and all themes in Chrome
-        working-directory: themes
+      - name: Test RustFS, encryption, editing and all themes in Chrome
+        env:
+          RUSTLE_S3_ENDPOINT: http://127.0.0.1:39120
+          RUSTLE_S3_BUCKET: rustle-test
+          RUSTLE_S3_ACCESS_KEY: rustle-ci
+          RUSTLE_S3_SECRET_KEY: disposable-local-test-bucket
         run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/rustfs.zip" \
+            https://github.com/rustfs/rustfs/releases/download/1.1.0/rustfs-linux-x86_64-gnu-v1.1.0.zip
+          cd "$RUNNER_TEMP"
+          echo "09ff3c593fea638645f071605716335203fc10c4fa6ee7b3855dc3be14819068  rustfs.zip" | sha256sum -c -
+          unzip -q rustfs.zip
+          chmod +x rustfs
+          mkdir objects
+          export RUSTFS_ACCESS_KEY="$RUSTLE_S3_ACCESS_KEY" RUSTFS_SECRET_KEY="$RUSTLE_S3_SECRET_KEY"
+          export RUSTFS_CONSOLE_ENABLE=false RUSTFS_CONSOLE_ADDRESS=127.0.0.1:39121
+          ./rustfs server --address 127.0.0.1:39120 ./objects >rustfs.log 2>&1 &
+          storage=$!
+          trap 'kill "$storage" || true' EXIT
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 2 "$RUSTLE_S3_ENDPOINT/health/ready"
+          export AWS_DEFAULT_REGION=us-east-1 AWS_EC2_METADATA_DISABLED=true
+          export AWS_ACCESS_KEY_ID="$RUSTLE_S3_ACCESS_KEY" AWS_SECRET_ACCESS_KEY="$RUSTLE_S3_SECRET_KEY"
+          for bucket in rustle-test rustle-sealed; do
+            aws --endpoint-url "$RUSTLE_S3_ENDPOINT" s3api create-bucket --bucket "$bucket"
+          done
+          cd "$GITHUB_WORKSPACE"
+          python3 tests/media.py
+          RUSTLE_DESTINATION_BUCKET=rustle-sealed python3 tests/seal.py
+          cd examples/frameworks
           npm ci
           npm test -- --admin

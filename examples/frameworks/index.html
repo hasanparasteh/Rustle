@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="{{language}}" data-theme="THEME_NAME">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {{head}}
+    <link rel="icon" href="/favicon.svg">
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <nav>
+      <strong><a href="/">{{site}}</a></strong>
+      <a href="/posts">Posts</a>
+      <a href="/pages">Pages</a>
+    </nav>
+    <main>
+      <h1 dir="auto">{{title}}</h1>
+      <rustle-root>{{mount}}</rustle-root>
+    </main>
+    <script type="application/json" id="page">{{page}}</script>
+    {{client}}
+  </body>
+</html>

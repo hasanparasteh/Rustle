@@ -3,11 +3,13 @@ import json
 import os
 import secrets
 import subprocess
+from tempfile import TemporaryDirectory
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
+root = TemporaryDirectory()
 token = secrets.token_hex()
-env = dict(os.environ, RUSTLE_BIND="127.0.0.1:0", RUSTLE_TOKEN=token)
+env = dict(os.environ, RUSTLE_HOME=root.name, RUSTLE_ROOT=root.name, RUSTLE_SITE_BIND="off", RUSTLE_BIND="127.0.0.1:0", RUSTLE_TOKEN=token)
 env["DATABASE_URL"] = os.getenv("TEST_DATABASE_URL", "sqlite::memory:")
 binary = os.getenv("RUSTLE_BIN", "target/debug/rustle")
 server = subprocess.Popen([binary], env=env, stderr=subprocess.PIPE, text=True)
@@ -61,3 +63,4 @@ try:
 finally:
     server.terminate()
     print(server.communicate()[1], end="")
+    root.cleanup()

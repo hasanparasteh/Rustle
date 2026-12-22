@@ -1,219 +1,153 @@
-mod plugins;
-mod store;
-
-use axum::{
-    Extension, Json, Router,
-    extract::{Path, Query, Request, State},
-    http::{StatusCode, header},
-    middleware::{self, Next},
-    response::{IntoResponse, Response},
-    routing::get,
-};
-use serde::{Deserialize, Serialize};
+use application::{Cms, StorageResult};
+use rustle_core::{application, domain};
+#[cfg(any(not(feature = "plugins"), feature = "media", feature = "vault"))]
+use std::sync::Arc;
 use std::{env, time::SystemTime};
-use store::Db;
-use subtle::ConstantTimeEq;
+use tokio::net::TcpListener;
 
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Content {
-    title: String,
-    body: String,
-    #[serde(default)]
-    published: bool,
-    #[serde(default)]
-    fields: serde_json::Map<String, serde_json::Value>,
+#[cfg(feature = "admin")]
+#[path = "../plugins/admin/mod.rs"]
+mod admin;
+#[cfg(feature = "render")]
+mod content;
+#[cfg(feature = "plugins")]
+mod extensions;
+mod http;
+#[cfg(feature = "render")]
+mod inline;
+#[cfg(feature = "media")]
+mod media;
+mod reference;
+#[cfg(any(feature = "site", feature = "admin"))]
+mod seo;
+#[cfg(feature = "site")]
+mod site;
+mod store;
+mod transport;
+#[cfg(feature = "vault")]
+mod vault;
+#[path = "../plugins/WordCount/lib.rs"]
+mod word_count;
+
+fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as i64
 }
 
-#[derive(Serialize, Deserialize)]
-struct Entry {
-    kind: String,
-    slug: String,
-    updated: i64,
-    #[serde(flatten)]
-    content: Content,
-}
-
-#[derive(Serialize, Deserialize)]
-struct Summary {
-    slug: String,
-    title: String,
-    updated: i64,
-    published: bool,
-}
-
-#[derive(Deserialize)]
-struct Page {
-    #[serde(default)]
-    offset: u32,
-}
-
-type Api<T> = Result<T, (StatusCode, &'static str)>;
-const MISSING: (StatusCode, &str) = (StatusCode::NOT_FOUND, "not found");
-
-fn database_error(error: store::Error) -> (StatusCode, &'static str) {
-    eprintln!("database error: {error}");
-    (StatusCode::INTERNAL_SERVER_ERROR, "database error")
-}
-
-fn validate_kind(kind: &str) -> Api<()> {
-    if !matches!(kind, "posts" | "pages") {
-        return Err(MISSING);
-    }
-    Ok(())
-}
-
-fn validate(kind: &str, slug: &str) -> Api<()> {
-    validate_kind(kind)?;
-    if slug.len() > 128
-        || slug.split('-').any(|s| {
-            s.is_empty()
-                || !s
-                    .bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
-        })
+async fn connect(url: &str, key: Option<&[u8; 32]>) -> StorageResult<Cms> {
+    let db = store::connect(url).await.map_err(
+        |_| "could not open database, check the connection settings and enabled drivers",
+    )?;
+    #[cfg(feature = "vault")]
+    let db: application::Db = match key {
+        Some(key) => Arc::new(store::encrypted::Encrypted::new(db, key)),
+        None => db,
+    };
+    #[cfg(not(feature = "vault"))]
+    let _ = key;
+    let cms = Cms::new(db, Default::default(), now);
+    #[cfg(feature = "media")]
+    let cms = {
+        let mut app = cms;
+        if let Some(bucket) = store::rustfs::RustFs::configured()? {
+            let bucket: Arc<dyn rustle_core::media::MediaStore> = Arc::new(bucket);
+            #[cfg(feature = "vault")]
+            let bucket: Arc<dyn rustle_core::media::MediaStore> = match key {
+                Some(key) => Arc::new(store::encrypted::Encrypted::new(bucket, key)),
+                None => bucket,
+            };
+            app.media = Some(bucket);
+        }
+        app
+    };
+    #[cfg(feature = "plugins")]
+    extensions::start(&cms).await?;
+    #[cfg(not(feature = "plugins"))]
     {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            "expected a lowercase slug with optional hyphens",
-        ));
+        let mut registry = rustle_core::hooks::Registry::default();
+        registry.register(
+            &["content.before_save".into()],
+            Arc::new(word_count::WordCount),
+        );
+        cms.hooks.replace(registry);
     }
-    Ok(())
+    Ok(cms)
 }
 
-async fn list(
-    State(db): State<Db>,
-    Extension(admin): Extension<bool>,
-    Path(kind): Path<String>,
-    Query(page): Query<Page>,
-) -> Api<Json<Vec<Summary>>> {
-    validate_kind(&kind)?;
-    Ok(Json(
-        db.list(&kind, admin, page.offset)
-            .await
-            .map_err(database_error)?,
-    ))
-}
-
-async fn read(
-    State(db): State<Db>,
-    Extension(admin): Extension<bool>,
-    Path((kind, slug)): Path<(String, String)>,
-) -> Api<Json<Entry>> {
-    validate(&kind, &slug)?;
-    db.get(&kind, &slug)
-        .await
-        .map_err(database_error)?
-        .filter(|e| admin || e.content.published)
-        .map(Json)
-        .ok_or(MISSING)
-}
-
-async fn save(
-    State(db): State<Db>,
-    Path((kind, slug)): Path<(String, String)>,
-    Json(mut content): Json<Content>,
-) -> Api<Json<Entry>> {
-    validate(&kind, &slug)?;
-    for plugin in plugins::BEFORE_SAVE {
-        plugin(&kind, &slug, &mut content)
-            .map_err(|msg| (StatusCode::UNPROCESSABLE_ENTITY, msg))?;
-    }
-    if content.title.trim().is_empty() || content.title.len() > 512 {
-        return Err((
-            StatusCode::UNPROCESSABLE_ENTITY,
-            "title required, maximum 512 bytes",
-        ));
-    }
-    let entry = Entry {
-        kind,
-        slug,
-        content,
-        updated: SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis() as i64,
-    };
-    db.save(&entry).await.map_err(database_error)?;
-    Ok(Json(entry))
-}
-
-async fn remove(
-    State(db): State<Db>,
-    Path((kind, slug)): Path<(String, String)>,
-) -> Api<StatusCode> {
-    validate(&kind, &slug)?;
-    if db.delete(&kind, &slug).await.map_err(database_error)? {
-        Ok(StatusCode::NO_CONTENT)
-    } else {
-        Err(MISSING)
-    }
-}
-
-async fn authorize(State(expected): State<String>, request: Request, next: Next) -> Response {
-    let value = request
-        .headers()
-        .get(header::AUTHORIZATION)
-        .map(|h| h.as_bytes())
-        .unwrap_or_default();
-    let mut response = if bool::from(expected.as_bytes().ct_eq(value)) {
-        next.run(request).await
-    } else {
-        StatusCode::UNAUTHORIZED.into_response()
-    };
-    response.headers_mut().insert(
-        header::CACHE_CONTROL,
-        header::HeaderValue::from_static("no-store"),
-    );
-    response
-}
-
-#[tokio::main(flavor = "current_thread")]
-async fn main() -> Result<(), store::Error> {
+fn service_token() -> StorageResult<String> {
     let token = env::var("RUSTLE_TOKEN").map_err(|_| "set RUSTLE_TOKEN to a random secret")?;
     if token.len() < 32 || !token.bytes().all(|b| b.is_ascii_graphic()) {
         return Err("use at least 32 visible ASCII characters for RUSTLE_TOKEN".into());
     }
-    let url = match env::var("DATABASE_URL") {
-        Ok(url) => url,
-        Err(env::VarError::NotPresent) => "sqlite://rustle.db?mode=rwc".into(),
-        Err(e) => return Err(e.into()),
-    };
-    let db = store::connect(&url).await?;
-    let admin = Router::new()
-        .route("/{kind}", get(list))
-        .route("/{kind}/{slug}", get(read).put(save).delete(remove));
-    #[cfg(feature = "admin")]
-    let admin = plugins::admin::protected(admin);
-    let admin = admin
-        .layer(Extension(true))
-        .layer(middleware::from_fn_with_state(
-            format!("Bearer {token}"),
-            authorize,
-        ));
-    let app = Router::new()
-        .route("/{kind}", get(list))
-        .route("/{kind}/{slug}", get(read))
-        .layer(Extension(false))
-        .nest("/admin", admin);
-    #[cfg(feature = "admin")]
-    let app = plugins::admin::public(app);
-    let app = app.with_state(db);
-    let listener = tokio::net::TcpListener::bind(
-        env::var("RUSTLE_BIND").unwrap_or_else(|_| "127.0.0.1:3000".into()),
-    )
-    .await?;
-    eprintln!("Rustle listening on http://{}", listener.local_addr()?);
-    axum::serve(listener, app).await?;
-    Ok(())
+    Ok(token)
 }
 
-#[test]
-fn routes_use_portable_keys() {
-    assert!(validate("posts", "rust-2026").is_ok());
-    assert!(validate("pages", &"x".repeat(128)).is_ok());
-    assert!(validate("admin", "posts").is_err());
-    for slug in ["", "-a", "a-", "a--b", "A", "a/b", "a.b", &"x".repeat(129)] {
-        assert!(validate("posts", slug).is_err());
+async fn configured(
+    _transport: &transport::Transport,
+    _socket: &std::net::TcpListener,
+) -> StorageResult<(Cms, String, bool)> {
+    #[cfg(feature = "vault")]
+    if let Some(secrets) = vault::Vault::from_env().load()? {
+        let cms = connect(&secrets.database, Some(&secrets.data_key)).await?;
+        return Ok((cms, secrets.token, true));
     }
+    #[cfg(feature = "admin")]
+    if env::var_os("RUSTLE_TOKEN").is_none() {
+        let (cms, token) = admin::setup::run(_transport, _socket).await?;
+        return Ok((cms, token, true));
+    }
+    let token = service_token()?;
+    let database =
+        env::var("DATABASE_URL").unwrap_or_else(|_| "sqlite://rustle.db?mode=rwc".into());
+    Ok((connect(&database, None).await?, token, false))
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> StorageResult<()> {
+    let transport = transport::Transport::from_env()?;
+    if let Some(command) = env::args().nth(1) {
+        #[cfg(feature = "vault")]
+        if command == "--seal" {
+            return vault::migrate::seal_copy(service_token()?).await;
+        }
+        return Err(format!("unknown command {command}").into());
+    }
+    let listener =
+        TcpListener::bind(env::var("RUSTLE_BIND").unwrap_or_else(|_| "127.0.0.1:3000".into()))
+            .await?;
+    let socket = listener.into_std()?;
+    let (cms, token, _managed) = configured(&transport, &socket).await?;
+    let listener = TcpListener::from_std(socket)?;
+    let hooks = cms.hooks.clone();
+    hooks.notify("app.start", "", "", None);
+    #[cfg(feature = "site")]
+    let site = site::bind(_managed, cms.clone(), transport.scheme()).await?;
+    let app = http::router(cms, token);
+    eprintln!(
+        "Rustle listening on {}://{}",
+        transport.scheme(),
+        listener.local_addr()?
+    );
+    hooks.notify("app.ready", "", "", None);
+    let shutdown = || async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    let api = transport.clone().serve(listener, app, shutdown());
+    #[cfg(feature = "site")]
+    if let Some((pages, router)) = site {
+        eprintln!(
+            "Rustle site on {}://{}",
+            transport.scheme(),
+            pages.local_addr()?
+        );
+        tokio::try_join!(api, transport.serve(pages, router, shutdown()))?;
+    } else {
+        api.await?;
+    }
+    #[cfg(not(feature = "site"))]
+    api.await?;
+    hooks.notify("app.stop", "", "", None);
+    Ok(())
 }

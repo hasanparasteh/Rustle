@@ -1,49 +1,59 @@
 # Contributing to Rustle
 
-Keep changes small enough to explain in a few sentences. Start with a concrete publishing
-problem. Include a short example of the workflow your change improves.
+Start with a publishing problem and a small example. Keep the change easy to
+explain. Read the [license](LICENSE) and [maintenance rules](AGENTS.md).
 
 ## Where changes belong
 
-- Put content validation and API behavior in `src/main.rs`. Keep the default server headless.
-- Extend the storage contract in `src/store/mod.rs` only when all four backends can implement it.
-- Use `src/plugins.rs` for trusted write hooks. Keep optional UI code under `src/plugins/admin/`.
-- Put rendering in `themes/`. One host handles routing and caching for all four frameworks.
+| Location | Responsibility |
+| --- | --- |
+| `core/src/domain.rs` | Portable content rules |
+| `core/src/application.rs` | Use cases and the storage port |
+| `core/src/hooks.rs`, `core/src/media.rs` | Extension and media contracts |
+| `src/store/`, `src/vault/`, `src/transport.rs` | Drivers, encryption and network adapters |
+| `src/http.rs`, `src/main.rs` | HTTP entry points and dependency wiring |
+| `plugins/<ID>/`, `sdk/`, `src/extensions/` | Plugin code, guest ABI and host |
+| `plugins/admin/`, `plugins/Roles/` | Rust HTML forms, Rust Wasm and permissions |
+| `themes/`, `src/site/`, `src/seo/` | Site templates, SSR and search metadata |
+| `examples/frameworks/` | Optional frontend build tools and browser tests |
+| `site/api/openapi.json` | Interactive reference schema served by Scalar |
 
-Prefer existing tools and libraries. Explain any new dependency, configuration option or
-persistent format. Keep unrelated refactors separate.
+Keep the core independent of HTTP frameworks, databases and UI. Check equivalent
+behavior across adapters. Preserve drafts, setting privacy and server-side
+authorization. Reuse shared Rust rendering code before adding another parser.
 
-## Local checks
+## Run the checks
 
-Use stable Rust. From the repository root, run the checks relevant to your change.
+Use stable Rust. The browser suite needs Node 24, npm and Chrome. Use a disposable
+working directory for data. Unset credentials for any production services.
 
 ```sh
-cargo fmt --check
-cargo clippy --all-targets --all-features -- -D warnings
-cargo test --all-features
-cargo build
+rustup target add wasm32-unknown-unknown
+cargo fmt --all --check
+cargo fmt --manifest-path plugins/admin/editor/Cargo.toml --check
+cargo clippy --workspace --locked --all-features --all-targets -- -D warnings
+cargo clippy --manifest-path plugins/admin/editor/Cargo.toml --locked --target wasm32-unknown-unknown -- -D warnings
+cargo test --workspace --locked --all-features
+cargo build --locked --no-default-features --features sqlite
 python3 tests/api.py
-cargo build --all-features
-python3 tests/api.py
-(cd themes && npm ci && npm test -- --admin)
+cargo build --release --locked --target wasm32-unknown-unknown -p reading-time
+cargo build --locked --all-features
+for suite in api auth setup extensions site seal; do python3 tests/$suite.py || exit 1; done
+(cd examples/frameworks && npm ci && npm test -- --admin)
 ```
 
-The Python checks need Python 3. Theme and panel checks need Node, npm and Google Chrome.
-For storage changes rerun the API suite with `TEST_DATABASE_URL` set to a disposable database
-for each driver. The suite overwrites and deletes entries. Never use a shared database.
+Use a dedicated `TEST_DATABASE_URL` to rerun the API suite against other drivers.
+The suite overwrites and deletes fixtures. For media tests supply disposable
+[storage variables](docs/operations.md#rustfs) and run `python3 tests/media.py`.
+For a sealed media copy, set `RUSTLE_DESTINATION_BUCKET` to another empty bucket.
+The TLS suite needs OpenSSL 3.5+ via `OPENSSL`. The proxy suite accepts
+`NGINX_BIN` and `CHECK_PROXY_TLS=1`.
 
-## Releases
+Run **Actions → Release binaries → Run workflow** to verify packaging without
+publishing. Each runner tests both executables. The macOS runner cross-compiles
+the arm64 slices and verifies the universal archives. Published GitHub releases
+and prereleases receive the archives and SHA-256 checksums after all builds pass.
 
-Run **Actions → Release binaries → Run workflow** to test packaging without publishing.
-Each runner builds both executables and runs the API suite against each one. The Mac runner also cross-compiles the Apple Silicon slices and checks both architectures with `lipo`.
-The archives remain available as workflow artifacts for seven days.
-
-Publishing a GitHub release or prerelease triggers the same builds for the release tag.
-After every build succeeds, the publish job attaches the archives and `SHA256SUMS`
-to that release. A rerun replaces matching asset names. Pushing a tag alone runs CI.
-
-## Pull requests
-
-Explain the change, list tests run and flag compatibility or migration concerns.
-Include screenshots for visible changes. Keep credentials, databases, generated graphs
-and build output local. Review the [license](LICENSE) before contributing.
+Keep secrets, databases, compiled packages, personal checklists and generated
+graphs out of commits. Explain user-visible changes, compatibility and tests.
+Include a screenshot for visible interface changes.

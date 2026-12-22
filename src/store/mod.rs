@@ -1,22 +1,12 @@
-use crate::{Entry, Summary};
+use crate::{
+    application::{Db, StorageResult as Result, Store},
+    domain::{Entry, Summary},
+};
 use std::sync::Arc;
-
 #[cfg(feature = "mongo")]
 mod mongo;
 #[cfg(feature = "sqlx")]
 mod sql;
-
-pub type Error = Box<dyn std::error::Error + Send + Sync>;
-pub type Result<T> = std::result::Result<T, Error>;
-pub type Db = Arc<dyn Store>;
-
-#[async_trait::async_trait]
-pub trait Store: Send + Sync {
-    async fn save(&self, entry: &Entry) -> Result<()>;
-    async fn get(&self, kind: &str, slug: &str) -> Result<Option<Entry>>;
-    async fn list(&self, kind: &str, drafts: bool, offset: u32) -> Result<Vec<Summary>>;
-    async fn delete(&self, kind: &str, slug: &str) -> Result<bool>;
-}
 
 pub async fn connect(url: &str) -> Result<Db> {
     match url.split_once(':').map(|(scheme, _)| scheme) {
@@ -34,3 +24,9 @@ pub async fn connect(url: &str) -> Result<Db> {
         ),
     }
 }
+
+#[cfg(feature = "media")]
+pub mod rustfs;
+
+#[cfg(feature = "vault")]
+pub mod encrypted;

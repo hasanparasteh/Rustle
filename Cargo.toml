@@ -5,21 +5,59 @@ edition = "2024"
 license-file = "LICENSE"
 description = "A small headless CMS for pages and posts"
 
+[workspace]
+members = ["core", "sdk", "plugins/ReadingTime"]
+exclude = ["plugins/admin/editor"]
+resolver = "3"
+
 [dependencies]
-axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query"] }
+rustle-core = { path = "core" }
+reqwest = { version = "0.12", default-features = false, features = ["json"], optional = true }
+s3 = { package = "rust-s3", version = "0.37.3", default-features = false, features = ["tokio-rustls-tls"], optional = true }
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"], optional = true }
+hpke = { version = "0.15.3", optional = true }
+axum-server = { version = "0.9", features = ["tls-rustls-no-provider"], optional = true }
+rustls = { version = "0.23.49", default-features = false, features = ["std","aws_lc_rs","prefer-post-quantum"], optional = true }
+base64 = { version = "0.22", optional = true }
+zeroize = { version = "1", optional = true }
+wasmi = { version = "2.0.6", default-features = false, features = ["stable","std","validate","auto-dispatch"], optional = true }
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"], optional = true }
+tempfile = { version = "3", optional = true }
+maud = { version = "0.28", optional = true }
+url = { version = "2", optional = true }
+time = { version = "0.3", features = ["formatting", "parsing"], optional = true }
+serde_urlencoded = { version = "0.7", optional = true }
+openidconnect = { version = "4.1", optional = true }
+ldap3 = { version = "0.12", default-features = false, features = ["tls-rustls-ring"], optional = true }
+argon2 = { version = "0.5", optional = true }
+chacha20poly1305 = { version = "0.10", optional = true }
+totp-rs = { version = "6", default-features = false, features = ["std", "qr", "zeroize"], optional = true }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query", "form","matched-path"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tokio = { version = "1", features = ["macros", "rt"] }
+tokio = { version = "1", features = ["macros", "rt", "signal"] }
 subtle = "2"
+sha2 = { version = "0.10", optional = true }
 async-trait = "0.1"
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "any"], optional = true }
 mongodb = { version = "3", optional = true }
 futures-util = { version = "0.3", optional = true }
 
+[build-dependencies]
+wasm-bindgen-cli-support = { version = "=0.2.130", optional = true }
+
 [features]
-default = ["sqlite"]
+default = ["sqlite", "mysql", "mongo", "postgres", "editor", "sso", "site"]
+tls = ["dep:rustls", "dep:axum-server"]
+editor = ["admin", "dep:wasm-bindgen-cli-support"]
+plugins = ["dep:wasmi", "dep:zip", "dep:tempfile", "axum/multipart", "tokio/sync"]
 sqlite = ["sqlx/sqlite"]
 postgres = ["sqlx/postgres", "sqlx/tls-rustls-ring-webpki"]
 mysql = ["sqlx/mysql", "sqlx/tls-rustls-ring-webpki"]
 mongo = ["dep:mongodb", "dep:futures-util"]
-admin = []
+sso = ["admin", "dep:openidconnect", "dep:ldap3", "tokio/time"]
+vault = ["dep:hpke", "dep:tempfile", "dep:base64", "dep:zeroize", "dep:chacha20poly1305"]
+media = ["dep:s3", "dep:url", "dep:chacha20poly1305", "axum/multipart"]
+render = ["dep:maud", "dep:url", "dep:pulldown-cmark", "dep:time"]
+site = ["plugins", "render", "dep:reqwest"]
+admin = ["plugins", "dep:sha2", "render", "media", "tls", "vault", "dep:serde_urlencoded", "dep:argon2", "dep:totp-rs", "tokio/sync"]

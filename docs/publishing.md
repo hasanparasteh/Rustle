@@ -1,0 +1,87 @@
+# Writing and search
+
+## Write
+
+Open **Posts** or **Pages**. Choose a lowercase slug with hyphens, enter a title
+and type in the first block. Use **+** or type `/` in an empty paragraph.
+Choose a block or insert a pattern. The switch marked `<>` toggles Markdown.
+The visual editor compiles from Rust to WebAssembly. A generated module starts
+it. The regular HTML form remains usable for simple edits.
+
+| Action | Shortcut |
+| --- | --- |
+| Bold, italic, underline | Ctrl/⌘ + B, I or U |
+| Link selected text to a URL or uploaded file | Ctrl/⌘ + K |
+| Remove link | Ctrl/⌘ + Shift + K |
+| Add a block | Ctrl/⌘ + / |
+| New paragraph or soft line break | Enter or Shift + Enter |
+| Undo or redo block edits | Ctrl/⌘ + Z or Shift + Ctrl/⌘ + Z |
+| Duplicate | Shift + Ctrl/⌘ + D |
+| Move a block | Shift + Ctrl/⌘ + Up or Down |
+| List view and multiple selection | Shift + Ctrl/⌘ + O |
+| Save | Ctrl/⌘ + S |
+
+Use the block menu for styles, custom anchors and position locking. The list
+view moves, duplicates and removes selected blocks together. Editor preferences
+include a floating toolbar, spotlight, distraction-free and fullscreen modes.
+The current catalog has 45 block types. Tables use one row per line and `|`
+between cells. Lists use one item per line. A checklist recognizes `[x]`.
+Use a supported YouTube or Vimeo URL for a player. Other embeds become links.
+
+Choose **Upload** or drop files into the editor. Images, video, audio and
+downloadable files are stored in [RustFS](operations.md#rustfs). Paste an image
+into a visual block or choose an existing file in **Media**. Use **Link** to
+attach a file to selected text. Set image alternative text before publishing.
+The limit is 64 MiB per file. The adapter buffers each file in memory and supports
+single-range responses for playback. Links are public. Active document formats
+such as HTML and SVG are downloads.
+
+Autosave checks for edits every five seconds. Reopen the same entry to recover
+the last private copy. New posts and pages each have one unsaved slot per writer.
+Saving replaces the stored version. The Published checkbox controls visibility.
+Revisions show up to ten earlier edits within a 4 MiB budget. Opening a revision
+loads the editor. Save explicitly to publish the restored version.
+
+The toolbar and block model are inspired by Gutenberg. Rustle has its own JSON
+format. WordPress themes, PHP blocks, shortcodes, plugin-specific controls,
+synced WordPress patterns and collaborative editing are outside this format.
+
+## Search
+
+Open **SEO** to configure identity, the public origin, title templates,
+verification, local business information, feeds, crawling and redirects.
+Use the content audit to find orphaned or old entries, missing descriptions,
+repeated keyphrases and broken internal post or page links. Quick edit changes
+metadata without rewriting the article. The settings JSON can be exported and
+imported. Treat those settings as public.
+
+In the document sidebar, set a focus phrase, synonyms and related phrases.
+Inspect the search snippet, social cards, schema and indexing choices.
+The readability checks include sentence length, paragraphs, headings and
+English-specific estimates. The local score is an editing aid. It does not
+measure search rankings. English and Persian writers can use the same editor.
+
+Templates support `%%title%%`, `%%site%%`, `%%sep%%`, `%%excerpt%%`,
+`%%author%%` and `%%year%%`. For news, select NewsArticle, supply an RFC 3339
+publication timestamp and enable the news sitemap. Only articles from the
+previous two days qualify. The video sitemap needs a video block, a description
+and a cover or social image. JSON-LD covers site and publisher information,
+breadcrumbs, articles, FAQs, how-to steps and eligible videos.
+
+Redirects accept one rule per line. An ending `*` captures the remaining path
+in `$1`. The two terminal statuses do not need a target.
+
+```text
+301 /journal/* /posts/$1
+302 /today /pages/updates
+410 /retired
+451 /unavailable
+```
+
+The public listener serves robots directives, XML sitemaps, RSS, llms.txt and
+structured search metadata. Drafts are excluded. Entries marked noindex can
+still be viewed directly. Use a draft for unpublished content.
+
+Rustle implements its own search tools. It has no connection to Yoast's paid
+AI, rank tracking, cloud integrations, Semrush data or WordPress-only add-ons.
+It does not send article text to a third party for scoring.

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="{{language}}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {{head}}
+    <link rel="icon" href="/favicon.svg">
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/"><img src="/favicon.svg" width="32" height="32" alt="">{{site}}</a>
+      <nav><a href="/posts">Posts</a><a href="/pages">Pages</a></nav>
+    </header>
+    <main>
+      {{breadcrumbs}}
+      <h1 dir="auto">{{title}}</h1>
+      {{content}}
+    </main>
+    <footer><span>{{site}}</span><a href="/rss.xml">RSS ↗</a></footer>
+  </body>
+</html>

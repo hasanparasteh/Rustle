@@ -1,0 +1,69 @@
+//! A small inline-only Markdown subset shared by the public renderer and
+//! the WebAssembly editor. Never pass the source to the browser as HTML.
+use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+
+pub fn safe_link(raw: &str) -> bool {
+    if raw.contains('\\') || raw.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return false;
+    }
+    if raw.starts_with('#') || raw.starts_with('/') && !raw.starts_with("//") {
+        return true;
+    }
+    url::Url::parse(raw).is_ok_and(|url| {
+        matches!(url.scheme(), "https" | "http")
+            && url.username().is_empty()
+            && url.password().is_none()
+    })
+}
+
+pub fn render(text: &str) -> String {
+    let parser = Parser::new_ext(
+        text,
+        Options::ENABLE_STRIKETHROUGH | Options::ENABLE_SUPERSCRIPT | Options::ENABLE_SUBSCRIPT,
+    );
+    let events = parser.filter_map(|event| match event {
+        Event::InlineHtml(s) if matches!(s.as_ref(), "<u>" | "</u>" | "<mark>" | "</mark>") => {
+            Some(Event::InlineHtml(s))
+        }
+        Event::Html(s) | Event::InlineHtml(s) => Some(Event::Text(s)),
+        Event::Start(Tag::Paragraph) | Event::End(TagEnd::Paragraph) => None,
+        Event::Start(Tag::Link {
+            link_type,
+            dest_url,
+            title,
+            id,
+        }) => {
+            let dest_url = if safe_link(&dest_url) {
+                dest_url
+            } else {
+                "#".into()
+            };
+            Some(Event::Start(Tag::Link {
+                link_type,
+                dest_url,
+                title,
+                id,
+            }))
+        }
+        Event::Start(Tag::Image { .. }) | Event::End(TagEnd::Image) => None,
+        Event::SoftBreak => Some(Event::HardBreak),
+        Event::Start(
+            Tag::Strong | Tag::Emphasis | Tag::Strikethrough | Tag::Subscript | Tag::Superscript,
+        )
+        | Event::End(
+            TagEnd::Strong
+            | TagEnd::Emphasis
+            | TagEnd::Strikethrough
+            | TagEnd::Subscript
+            | TagEnd::Superscript
+            | TagEnd::Link,
+        )
+        | Event::Text(_)
+        | Event::Code(_)
+        | Event::HardBreak => Some(event),
+        _ => None,
+    });
+    let mut result = String::new();
+    pulldown_cmark::html::push_html(&mut result, events);
+    result
+}
