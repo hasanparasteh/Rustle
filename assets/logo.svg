@@ -1,13 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="154" height="40" viewBox="0 0 154 40" role="img" aria-label="Rustle">
-  <defs>
-    <linearGradient id="frame" x2="0" y2="1">
-      <stop stop-color="#424249"/><stop offset="1" stop-color="#101014"/>
-    </linearGradient>
-  </defs>
-  <rect x=".6" y=".6" width="38.8" height="38.8" rx="11" fill="url(#frame)" stroke="#686871"/>
-  <path fill="#f3f4ff" d="M9 32V19C9 10 15 8 22 8h10c0 9-4 15-12 15h-3l10-10-12 7v12Z"/>
-  <path fill="#929cff" d="M19 25h7l6 7h-7Z"/>
-  <g fill="#929cff" fill-rule="evenodd">
+  <rect x=".5" y=".5" width="39" height="39" rx="11" fill="#1b1b22" stroke="#42424d"/>
+  <path fill="#f3f4ff" d="M9 10h15a7 7 0 0 1 0 14h-6l4-5h2a2 2 0 0 0 0-4H9Z"/>
+  <path fill="#9ea8ff" d="M9 18h10L9 31zm10 8h7l5 5h-7z"/>
+  <g fill="#a1abff" fill-rule="evenodd">
     <path d="M51 32V8h10c11 0 12 12 4 15l6 9h-6l-5.5-8H56v8zm5-12h5c5.5 0 5.5-8 0-8h-5z"/>
     <path d="M73 14h5v10c0 6 8 5 8-1v-9h5v18h-5v-2.5c-4 5-13 4-13-5z"/>
     <path d="M94 30l2-3.5c4 3 9 2.8 9 .6 0-2.8-11-1.1-11-8 0-5.7 9-7.5 15-3.4l-2 3.4c-4-2.5-8-2.4-8-.3 0 2.6 11 1.1 11 7.8 0 6-9 8-16 3.4z"/>

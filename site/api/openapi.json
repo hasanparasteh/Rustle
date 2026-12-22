@@ -1,0 +1,1772 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Rustle API",
+    "version": "0.1.0",
+    "description": "Publish posts and pages over HTTP. Public routes only return published content. Use a short-lived bearer token for editing. Run requests from /docs/ on your own Rustle host. The public reference has no connected CMS."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "This Rustle installation"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Content"
+    },
+    {
+      "name": "Editing"
+    },
+    {
+      "name": "Identity"
+    },
+    {
+      "name": "Media"
+    },
+    {
+      "name": "Themes"
+    },
+    {
+      "name": "Plugins"
+    },
+    {
+      "name": "Search"
+    }
+  ],
+  "paths": {
+    "/{kind}": {
+      "get": {
+        "operationId": "listPublic",
+        "tags": [
+          "Content"
+        ],
+        "summary": "List published entries",
+        "description": "Newest first. Read up to 50 entries at a time.",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "posts",
+                "pages"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Summary"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/{kind}/{slug}": {
+      "get": {
+        "operationId": "readPublic",
+        "tags": [
+          "Content"
+        ],
+        "summary": "Read one published entry",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "posts",
+                "pages"
+              ]
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "maxLength": 128,
+              "example": "hello-world"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entry"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/{kind}": {
+      "get": {
+        "operationId": "listAll",
+        "tags": [
+          "Editing"
+        ],
+        "summary": "List published entries and drafts",
+        "description": "Newest first. Read up to 50 entries at a time.",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "posts",
+                "pages"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Summary"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/{kind}/{slug}": {
+      "get": {
+        "operationId": "readEntry",
+        "tags": [
+          "Editing"
+        ],
+        "summary": "Open an entry or draft",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "posts",
+                "pages"
+              ]
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "maxLength": 128,
+              "example": "hello-world"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entry"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "operationId": "saveEntry",
+        "tags": [
+          "Editing"
+        ],
+        "summary": "Create or replace an entry",
+        "description": "Requires Editor or Admin. Omitted publication status saves a draft. Send the complete fields object.",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "posts",
+                "pages"
+              ]
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "maxLength": 128,
+              "example": "hello-world"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Content"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entry"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteEntry",
+        "tags": [
+          "Editing"
+        ],
+        "summary": "Delete an entry",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "posts",
+                "pages"
+              ]
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "maxLength": 128,
+              "example": "hello-world"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Completed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/auth": {
+      "get": {
+        "operationId": "authState",
+        "tags": [
+          "Identity"
+        ],
+        "summary": "List configured sign-in methods",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginState"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "authenticate",
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Manage sessions, profiles, roles and Authenticator",
+        "description": "Log in with identity, password and optional code. In token-based installations, setup needs the service bearer plus profile and password. Use the returned bearer for later actions. The owner can list users, create a profile with role and initial_password, or manage a username with role and remove. Confirm account changes with the current password and code if enrolled. Enroll returns a QR code and secret. Enable with a fresh code and save the single-use recovery code privately. Disable or logout to end access.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthAction"
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/roles": {
+      "get": {
+        "operationId": "listRoles",
+        "tags": [
+          "Identity"
+        ],
+        "summary": "List available roles",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "admin",
+                      "editor",
+                      "seo_manager",
+                      "viewer"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/sso/oidc": {
+      "post": {
+        "operationId": "oidc",
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Sign in through OpenID Connect",
+        "description": "Send JSON null to begin. Open the returned URL and preserve the flow cookie. Finish with the returned code and state.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "state"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/sso/ad": {
+      "post": {
+        "operationId": "directory",
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Sign in through Active Directory",
+        "description": "Requires a configured LDAPS directory and mapped groups.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "identity": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "writeOnly": true
+                  }
+                },
+                "required": [
+                  "identity",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/sso/proxy": {
+      "post": {
+        "operationId": "proxyLogin",
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Accept a trusted gateway assertion",
+        "description": "For an authenticated Kerberos or SSO gateway only. Set the verified principal and semicolon-separated groups on the server.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Rustle-User",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Rustle-Groups",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "gateway": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/media": {
+      "get": {
+        "operationId": "library",
+        "tags": [
+          "Media"
+        ],
+        "summary": "List files stored in RustFS",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Media"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "upload",
+        "tags": [
+          "Media"
+        ],
+        "summary": "Upload a file to RustFS",
+        "description": "One nonempty file per request, up to 64 MiB. The returned URL can be shared publicly.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Media"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/media/{id}/{name}": {
+      "get": {
+        "operationId": "download",
+        "tags": [
+          "Media"
+        ],
+        "summary": "Read or stream a file",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "example": "bytes=0-1023"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete file",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Partial media",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "Invalid byte range"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/theme": {
+      "get": {
+        "operationId": "currentTheme",
+        "tags": [
+          "Themes"
+        ],
+        "summary": "Read the active theme and rendering options",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Theme"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/themes": {
+      "get": {
+        "operationId": "listThemes",
+        "tags": [
+          "Themes"
+        ],
+        "summary": "List installed themes and detected frameworks",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Package"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/theme": {
+      "put": {
+        "operationId": "activateTheme",
+        "tags": [
+          "Themes"
+        ],
+        "summary": "Activate an installed theme",
+        "description": "Use its directory ID in name. Framework detection is automatic.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Theme"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Theme"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/hooks": {
+      "get": {
+        "operationId": "listHooks",
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "List extension points",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/plugins": {
+      "get": {
+        "operationId": "listPlugins",
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "List installed extensions",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Package"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/plugins/{id}": {
+      "put": {
+        "operationId": "togglePlugin",
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Enable or disable a plugin at runtime",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "ReadingTime"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Completed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/packages/{packageType}": {
+      "post": {
+        "operationId": "install",
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Install a theme or Wasm plugin",
+        "description": "Upload a ZIP with an ID folder and its manifest. Up to 16 MiB compressed and 32 MiB expanded. Installed plugins start disabled.",
+        "parameters": [
+          {
+            "name": "packageType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "themes",
+                "plugins"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Package"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/seo": {
+      "get": {
+        "operationId": "publicSearch",
+        "tags": [
+          "Search"
+        ],
+        "summary": "Read public search preferences",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchSettings"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/seo": {
+      "put": {
+        "operationId": "setSearch",
+        "tags": [
+          "Search"
+        ],
+        "summary": "Replace public search settings",
+        "description": "Admin or SEO Manager. Keep credentials out of these public values.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchSettings"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchSettings"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/seo/{kind}/{slug}": {
+      "put": {
+        "operationId": "setMetadata",
+        "tags": [
+          "Search"
+        ],
+        "summary": "Replace entry search metadata",
+        "description": "Only the seo field is replaced. The body and publication state remain unchanged.",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "posts",
+                "pages"
+              ]
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "maxLength": 128,
+              "example": "hello-world"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Metadata"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entry"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "gateway": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Rustle-Key"
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Invalid request, missing permission, unavailable feature or storage error.",
+        "content": {
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Entry": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "maxLength": 128,
+            "example": "hello-world"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix time in milliseconds"
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "pages",
+              "posts"
+            ]
+          },
+          "body": {
+            "type": "string"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/Fields"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "updated",
+          "published",
+          "kind",
+          "body",
+          "fields"
+        ]
+      },
+      "Summary": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "maxLength": 128,
+            "example": "hello-world"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix time in milliseconds"
+          },
+          "published": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "updated",
+          "published"
+        ]
+      },
+      "Content": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Up to 512 bytes."
+          },
+          "body": {
+            "type": "string"
+          },
+          "published": {
+            "type": "boolean",
+            "default": false
+          },
+          "fields": {
+            "$ref": "#/components/schemas/Fields"
+          }
+        },
+        "required": [
+          "title",
+          "body"
+        ],
+        "additionalProperties": false,
+        "example": {
+          "title": "A river walk",
+          "body": "On the trail",
+          "published": false,
+          "fields": {
+            "tags": [
+              "notes"
+            ]
+          }
+        }
+      },
+      "Fields": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "Application fields. When blocks are present their labels and text must match the plain body.",
+        "properties": {
+          "excerpt": {
+            "type": "string"
+          },
+          "featured": {
+            "type": "string"
+          },
+          "alt": {
+            "type": "string"
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Block"
+            }
+          },
+          "seo": {
+            "$ref": "#/components/schemas/Metadata"
+          },
+          "words": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "reading_minutes": {
+            "type": "integer",
+            "readOnly": true
+          }
+        }
+      },
+      "Block": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "alt": {
+            "type": "string"
+          },
+          "align": {
+            "type": "string",
+            "enum": [
+              "",
+              "left",
+              "center",
+              "right",
+              "wide",
+              "full"
+            ]
+          },
+          "anchor": {
+            "type": "string"
+          },
+          "style": {
+            "type": "string"
+          },
+          "locked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "Package": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hooks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "priority": {
+            "type": "integer"
+          },
+          "framework": {
+            "type": "string"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "version",
+          "features",
+          "hooks",
+          "priority",
+          "framework",
+          "ready",
+          "active"
+        ]
+      },
+      "Theme": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Asar"
+          },
+          "ssr": {
+            "type": "boolean",
+            "default": true
+          },
+          "cache_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535,
+            "default": 30
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "Media": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "image",
+              "audio",
+              "video",
+              "file"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "url",
+          "kind"
+        ]
+      },
+      "Metadata": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "focus": {
+            "type": "string"
+          },
+          "synonyms": {
+            "type": "string"
+          },
+          "related": {
+            "type": "string"
+          },
+          "canonical": {
+            "type": "string"
+          },
+          "socialTitle": {
+            "type": "string"
+          },
+          "socialDescription": {
+            "type": "string"
+          },
+          "socialImage": {
+            "type": "string"
+          },
+          "xTitle": {
+            "type": "string"
+          },
+          "xDescription": {
+            "type": "string"
+          },
+          "xImage": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "noindex": {
+            "type": "boolean"
+          },
+          "nofollow": {
+            "type": "boolean"
+          },
+          "cornerstone": {
+            "type": "boolean"
+          },
+          "articleType": {
+            "type": "string"
+          },
+          "pageType": {
+            "type": "string"
+          }
+        }
+      },
+      "SearchSettings": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "siteName": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "baseUrl": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "logo": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "postsTitle": {
+            "type": "string"
+          },
+          "pagesTitle": {
+            "type": "string"
+          },
+          "sitemap": {
+            "type": "boolean"
+          },
+          "video": {
+            "type": "boolean"
+          },
+          "news": {
+            "type": "boolean"
+          },
+          "robots": {
+            "type": "string"
+          },
+          "redirects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "integer",
+                  "enum": [
+                    301,
+                    302,
+                    307,
+                    308,
+                    410,
+                    451
+                  ]
+                }
+              },
+              "required": [
+                "from",
+                "status"
+              ]
+            }
+          }
+        }
+      },
+      "LoginState": {
+        "type": "object",
+        "properties": {
+          "setup": {
+            "type": "boolean"
+          },
+          "local": {
+            "type": "boolean"
+          },
+          "two_factor": {
+            "type": "boolean"
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ad",
+                "oidc",
+                "proxy"
+              ]
+            }
+          }
+        }
+      },
+      "Profile": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.-]{2,64}$"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "username",
+          "email"
+        ]
+      },
+      "Session": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Short-lived bearer credential. Keep private."
+          },
+          "username": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "editor",
+              "seo_manager",
+              "viewer"
+            ]
+          },
+          "provider": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "boolean"
+          },
+          "two_factor": {
+            "type": "boolean"
+          },
+          "recovery": {
+            "type": "string"
+          }
+        }
+      },
+      "AuthAction": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "login",
+              "logout",
+              "setup",
+              "update",
+              "users",
+              "create",
+              "manage",
+              "enroll",
+              "enable",
+              "disable"
+            ]
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "identity": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true
+          },
+          "code": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "new_password": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "initial_password": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "username": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "editor",
+              "seo_manager",
+              "viewer"
+            ]
+          },
+          "remove": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "AuthResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/Session"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "qr": {
+                "type": "string"
+              },
+              "secret": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "users": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": true
+          }
+        ]
+      }
+    }
+  }
+}

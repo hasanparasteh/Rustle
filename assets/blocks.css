@@ -1,0 +1,30 @@
+.rustle-blocks :is(iframe,video,audio,img){max-width:100%}
+.rustle-blocks iframe{width:100%;aspect-ratio:16/9;border:0}
+.rustle-blocks .align-full{width:100%}
+.rustle-blocks .row,.rustle-blocks .social,.rustle-blocks .buttons{display:flex;gap:1em;flex-wrap:wrap}
+.rustle-blocks :is(.gallery,.media-text,.columns){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:1rem}
+.rustle-blocks .checklist{padding:0;list-style:none}
+.rustle-blocks .checklist input{margin-inline-end:10px}
+.rustle-blocks cite{display:block;font-size:.85em;margin-top:1em}
+.rustle-blocks .page-break{break-after:page}
+.rustle-blocks .footnotes{font-size:.875em;border-top:1px solid;padding-block:1em}
+.rustle-blocks .callout,.rustle-blocks .notice{border-inline-start:3px solid currentColor;padding-inline:1.2em;margin-inline:0}
+.rustle-blocks .toc{display:block}
+.rustle-blocks .buttons a{display:inline-block;padding:.35em 1em;text-decoration:none;border:1px solid;border-radius:.4em}
+.rustle-blocks .align-center{text-align:center}
+.rustle-blocks .align-right{text-align:right}
+.rustle-blocks .align-left{text-align:left}
+.rustle-blocks .align-wide{margin-inline:clamp(-100px,calc(400px - 45vw),0px)}
+.rustle-blocks .accent{color:var(--link,#8688d4)}
+.rustle-blocks .muted{opacity:.75}
+.rustle-blocks .large{font-size:1.4em}
+.rustle-blocks .small{font-size:.82em}
+.rustle-blocks .boxed{padding:1em;background:color-mix(in srgb,currentColor 8%,transparent)}
+.rustle-blocks .outline{padding:1em;border:1px solid currentColor}
+.rustle-blocks .round,.rustle-blocks .round img{border-radius:1em}
+.rustle-blocks .spacer{height:3rem}
+.rustle-blocks details{margin-block:1em}
+.rustle-blocks pre{white-space:pre-wrap}
+.rustle-blocks .cover{position:relative;display:grid;align-items:end;overflow:hidden}
+.rustle-blocks .cover img{display:block;width:100%;max-height:70vh;object-fit:cover}
+.rustle-blocks .cover figcaption{position:absolute;inset:auto 0 0;padding:2em 1.5em 1em;background:linear-gradient(transparent,#090914dc);color:white}

@@ -6,7 +6,7 @@
     <title>Rustle — Minimal headless CMS in Rust for blogs and pages</title>
     <meta
       name="description"
-      content="Self-host your blog or website with Rustle. One Rust binary serves a JSON API with SQLite by default, an optional admin panel, and four frontend themes."
+      content="Self-host your blog or website with Rustle. One Rust binary serves a JSON API with four database drivers, Rust plugins and an optional block editor."
     />
     <meta name="theme-color" content="#101012" />
     <link rel="canonical" href="https://hasanparasteh.github.io/Rustle/" />
@@ -121,7 +121,7 @@
             <a class="button bright" href="#install"
               >Run Rustle <svg><use href="#terminal" /></svg
             ></a>
-            <a class="button" href="https://github.com/hasanparasteh/Rustle#readme"
+            <a class="button" href="https://github.com/hasanparasteh/Rustle/tree/main/docs"
               >Read docs <svg><use href="#arrow" /></svg
             ></a>
           </div>
@@ -204,8 +204,8 @@
             </div>
             <h3>Rust plugins</h3>
             <p>
-              Transform a post or reject an invalid field before it reaches storage. The included hook counts
-              words.
+              Install a WebAssembly plugin without rebuilding Rustle. Use hooks to validate drafts or show
+              reading time.
             </p>
           </article>
           <article>
@@ -214,8 +214,8 @@
             </div>
             <h3>Built-in editing</h3>
             <p>
-              Write drafts, preview changes and publish from the optional admin panel. Unpublished entries
-              stay out of public responses.
+              Write with blocks, attach files from RustFS and check search previews in a Rust editor
+              that runs in your browser.
             </p>
           </article>
           <article>
@@ -224,8 +224,8 @@
             </div>
             <h3>Your frontend</h3>
             <p>
-              Connect an existing site or start with React, Vue, Angular or Svelte. Pick browser rendering or
-              server-rendered HTML.
+              Upload a theme in plain HTML, React, Vue, Angular or Svelte. Rustle detects the framework and
+              lets you choose how it renders.
             </p>
           </article>
         </div>
@@ -234,7 +234,7 @@
         <div class="pad">
           <h2>From post to <em>JSON.</em></h2>
           <p>Give each entry a slug, a title and a body. Use custom fields for the data your site needs.</p>
-          <a class="text" href="https://github.com/hasanparasteh/Rustle#http"
+          <a class="text" href="api/"
             >API reference <svg><use href="#arrow" /></svg
           ></a>
         </div>
@@ -267,8 +267,8 @@ Content-Type: application/json
         <div class="pad">
           <h2>Start locally.</h2>
           <p>
-            With Git, stable Rust and OpenSSL installed, run these commands in a Unix shell. The API listens
-            on <code>127.0.0.1:3000</code>.
+            Install Git and stable Rust, then run these commands. The server prints a setup code for
+            <code>127.0.0.1:3000/setup</code>.
           </p>
           <a class="text" href="https://github.com/hasanparasteh/Rustle/releases"
             >GitHub releases <svg><use href="#arrow" /></svg
@@ -276,15 +276,15 @@ Content-Type: application/json
         </div>
         <div class="console">
           <div class="switch">
-            <button data-mode="" aria-pressed="true">Headless</button
-            ><button data-mode=" --features admin" aria-pressed="false">With admin</button
+            <button data-mode="admin" aria-pressed="true">With admin</button
+            ><button data-mode="headless" aria-pressed="false">Headless</button
             ><button id="copy" aria-live="polite">Copy</button>
           </div>
           <pre><code id="commands">git clone https://github.com/hasanparasteh/Rustle.git
 cd Rustle
-export RUSTLE_TOKEN="$(openssl rand -hex 32)"
-cargo run --release<span id="mode"></span></code></pre>
-          <p id="hint">Read public entries at <code>/posts</code> and <code>/pages</code>.</p>
+<span id="mode">rustup target add wasm32-unknown-unknown
+cargo run --release --locked</span></code></pre>
+          <p id="hint">Open <code>/admin</code> to write and <code>/docs/</code> to explore the API.</p>
         </div>
       </section>
     </main>

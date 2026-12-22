@@ -20,10 +20,13 @@ for (const tab of document.querySelectorAll("[aria-pressed]")) {
       $("#read").hidden = tab.dataset.view !== "read";
       $("#write").hidden = !$("#read").hidden;
     } else {
-      $("#mode").textContent = tab.dataset.mode;
-      $("#hint").textContent = tab.dataset.mode
-        ? "Open /admin to set up your account with RUSTLE_TOKEN."
-        : "Read public entries at /posts and /pages.";
+      const headless = tab.dataset.mode === "headless";
+      $("#mode").textContent = headless
+        ? 'export RUSTLE_TOKEN="$(openssl rand -hex 32)"\ncargo run --release --locked --no-default-features --features sqlite'
+        : "rustup target add wasm32-unknown-unknown\ncargo run --release --locked";
+      $("#hint").textContent = headless
+        ? "Save the token privately and use it to authorize writes. Open /docs/ for examples."
+        : "Open /admin to write and /docs/ to explore the API.";
     }
   };
 }
@@ -223,9 +226,10 @@ function draw() {
       ctx.shadowBlur = 0;
     }
   }
-  // The leaf mark sits on the top face, sharing its transform.
+  // Keep the mark on the top face as the stack rotates.
   const y = 126 + lift * 0.36;
-  const logo = new Path2D("M9 32V19C9 10 15 8 22 8h10c0 9-4 15-12 15h-3l10-10-12 7v12Z M19 25h7l6 7h-7Z");
+  const logo = new Path2D("M9 10h15a7 7 0 0 1 0 14h-6l4-5h2a2 2 0 0 0 0-4H9Z");
+  const stem = new Path2D("M9 18h10L9 31zm10 8h7l5 5h-7z");
   ctx.save();
   ctx.translate(...project([0, y, 0]));
   ctx.transform(c, s * v, -s, c * v, 0, 0);
@@ -233,6 +237,8 @@ function draw() {
   ctx.translate(-20, -20);
   ctx.fillStyle = "#c2c7ff";
   ctx.fill(logo);
+  ctx.fillStyle = "#9ea8ff";
+  ctx.fill(stem);
   ctx.restore();
   ring(290, -62, 0, Math.PI, 2.5, "#b8b9d090");
   ctx.shadowBlur = 10 * unit;
